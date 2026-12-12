@@ -229,7 +229,7 @@ export default {
   methods: {
     getTierColor(tier) {
       const map = {
-        1: '#2ecc71', // Green
+        1: '#abd6cb', // Tier 1
         2: '#3498db', // Blue
         3: '#9b59b6', // Purple
         4: '#f1c40f', // Gold

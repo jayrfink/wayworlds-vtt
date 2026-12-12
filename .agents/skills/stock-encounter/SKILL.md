@@ -100,7 +100,7 @@ node scripts/stock-encounter.js \
 
 ## Token Border Ring Colors by Threat Tier
 
-- **Tier 1:** `#2ecc71` (Emerald Green)
+- **Tier 1:** `#abd6cb` (Seafoam)
 - **Tier 2:** `#3498db` (Cobalt Blue)
 - **Tier 3:** `#9b59b6` (Amethyst Purple)
 - **Tier 4:** `#f1c40f` (Imperial Gold)

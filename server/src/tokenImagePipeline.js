@@ -7,7 +7,7 @@ import sharp from 'sharp';
  */
 export function getTierRingColor(tier) {
   const map = {
-    1: '#2ecc71', // Tier 1: Emerald Green (Minion/Green)
+    1: '#abd6cb', // Tier 1: Seafoam/Minion
     2: '#3498db', // Tier 2: Cobalt Blue (Regular/Soldier)
     3: '#9b59b6', // Tier 3: Amethyst Purple (Veteran/Apex)
     4: '#f1c40f', // Tier 4: Imperial Gold (Elite/Behemoth)

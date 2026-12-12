@@ -23,7 +23,7 @@ describe('Token Image & Circular Masking Pipeline', () => {
   });
 
   it('maps Threat Tiers to distinct ring border colors', () => {
-    expect(getTierRingColor(1)).toBe('#2ecc71'); // Green
+    expect(getTierRingColor(1)).toBe('#abd6cb'); // Tier 1
     expect(getTierRingColor(2)).toBe('#3498db'); // Blue
     expect(getTierRingColor(3)).toBe('#9b59b6'); // Purple
     expect(getTierRingColor(4)).toBe('#f1c40f'); // Gold

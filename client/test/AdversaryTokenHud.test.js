@@ -78,7 +78,7 @@ describe('AdversaryTokenHud Component', () => {
   describe('Threat Tier Styling Helpers', () => {
     it('returns appropriate tier colors and labels', () => {
       const getColor = AdversaryTokenHud.methods.getTierColor;
-      expect(getColor(1)).toBe('#2ecc71');
+      expect(getColor(1)).toBe('#abd6cb');
       expect(getColor(2)).toBe('#3498db');
       expect(getColor(3)).toBe('#9b59b6');
       expect(getColor(4)).toBe('#f1c40f');

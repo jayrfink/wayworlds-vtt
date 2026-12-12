@@ -17,7 +17,7 @@ describe('StockAdversaryModal Component', () => {
   describe('Form Data & Methods', () => {
     it('returns default tier colors matching Threat Tiers 1 to 5', () => {
       const getColor = StockAdversaryModal.methods.getTierColor;
-      expect(getColor(1)).toBe('#2ecc71');
+      expect(getColor(1)).toBe('#abd6cb');
       expect(getColor(2)).toBe('#3498db');
       expect(getColor(3)).toBe('#9b59b6');
       expect(getColor(4)).toBe('#f1c40f');
