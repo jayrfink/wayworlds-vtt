@@ -27,7 +27,7 @@ describe('Token Image & Circular Masking Pipeline', () => {
     expect(getTierRingColor(2)).toBe('#59858f'); // Tier 2
     expect(getTierRingColor(3)).toBe('#8f5978'); // Tier 3
     expect(getTierRingColor(4)).toBe('#6f8050'); // Tier 4
-    expect(getTierRingColor(5)).toBe('#e74c3c'); // Crimson
+    expect(getTierRingColor(5)).toBe('#7d414c'); // Tier 5
   });
 
   it('generates a 256x256 transparent PNG token with circular ring border for an NPC', async () => {

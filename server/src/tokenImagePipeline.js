@@ -11,7 +11,7 @@ export function getTierRingColor(tier) {
     2: '#59858f', // Tier 2: Slate Teal (Regular/Soldier)
     3: '#8f5978', // Tier 3: Muted Plum (Veteran/Apex)
     4: '#6f8050', // Tier 4: Moss Olive (Elite/Behemoth)
-    5: '#e74c3c', // Tier 5: Crimson Red (Boss/Gargantuan)
+    5: '#7d414c', // Tier 5: Deep Burgundy (Boss/Gargantuan)
   };
   return map[tier] || '#95a5a6';
 }

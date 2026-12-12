@@ -63,7 +63,7 @@ flowchart TD
     - Tier 2: `#59858f` (Slate Teal)
     - Tier 3: `#8f5978` (Muted Plum)
     - Tier 4: `#6f8050` (Moss Olive)
-    - Tier 5: `#e74c3c` (Crimson Red)
+    - Tier 5: `#7d414c` (Deep Burgundy)
   - Centered creature/NPC silhouette or stylized sci-fi portrait.
   - Clean drop shadow for map visibility across dark starfields, deserts, and metallic ship decks.
 - Saved to: `/data/uploads/tokens/<slug>.png`, referenced in `token_image_path`.

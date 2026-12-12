@@ -82,7 +82,7 @@ describe('AdversaryTokenHud Component', () => {
       expect(getColor(2)).toBe('#59858f');
       expect(getColor(3)).toBe('#8f5978');
       expect(getColor(4)).toBe('#6f8050');
-      expect(getColor(5)).toBe('#e74c3c');
+      expect(getColor(5)).toBe('#7d414c');
     });
   });
 
