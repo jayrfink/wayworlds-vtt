@@ -10,7 +10,7 @@ export function getTierRingColor(tier) {
     1: '#588278', // Tier 1: Muted Seafoam/Minion
     2: '#59858f', // Tier 2: Slate Teal (Regular/Soldier)
     3: '#8f5978', // Tier 3: Muted Plum (Veteran/Apex)
-    4: '#8f7159', // Tier 4: Warm Bronze (Elite/Behemoth)
+    4: '#737860', // Tier 4: Olive Sage (Elite/Behemoth)
     5: '#e74c3c', // Tier 5: Crimson Red (Boss/Gargantuan)
   };
   return map[tier] || '#95a5a6';

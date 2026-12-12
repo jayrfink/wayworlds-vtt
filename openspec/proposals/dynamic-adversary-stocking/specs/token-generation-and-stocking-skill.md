@@ -62,7 +62,7 @@ flowchart TD
     - Tier 1: `#588278` (Muted Seafoam)
     - Tier 2: `#59858f` (Slate Teal)
     - Tier 3: `#8f5978` (Muted Plum)
-    - Tier 4: `#8f7159` (Warm Bronze)
+    - Tier 4: `#737860` (Olive Sage)
     - Tier 5: `#e74c3c` (Crimson Red)
   - Centered creature/NPC silhouette or stylized sci-fi portrait.
   - Clean drop shadow for map visibility across dark starfields, deserts, and metallic ship decks.

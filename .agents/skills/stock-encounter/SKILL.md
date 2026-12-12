@@ -103,7 +103,7 @@ node scripts/stock-encounter.js \
 - **Tier 1:** `#588278` (Muted Seafoam)
 - **Tier 2:** `#59858f` (Slate Teal)
 - **Tier 3:** `#8f5978` (Muted Plum)
-- **Tier 4:** `#8f7159` (Warm Bronze)
+- **Tier 4:** `#737860` (Olive Sage)
 - **Tier 5:** `#e74c3c` (Crimson Red)
 
 All token assets are output to `/uploads/tokens/<template_id>.png` as standard 256x256 circular PNGs with transparency.
