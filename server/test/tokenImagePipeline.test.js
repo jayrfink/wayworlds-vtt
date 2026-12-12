@@ -26,7 +26,7 @@ describe('Token Image & Circular Masking Pipeline', () => {
     expect(getTierRingColor(1)).toBe('#588278'); // Tier 1
     expect(getTierRingColor(2)).toBe('#59858f'); // Tier 2
     expect(getTierRingColor(3)).toBe('#8f5978'); // Tier 3
-    expect(getTierRingColor(4)).toBe('#f1c40f'); // Gold
+    expect(getTierRingColor(4)).toBe('#8f7159'); // Tier 4
     expect(getTierRingColor(5)).toBe('#e74c3c'); // Crimson
   });
 
@@ -97,7 +97,7 @@ describe('Token Image & Circular Masking Pipeline', () => {
     });
 
     expect(fs.existsSync(outputPath)).toBe(true);
-    expect(result.ringColor).toBe('#f1c40f'); // Tier 4 Gold
+    expect(result.ringColor).toBe('#8f7159'); // Tier 4
 
     const metadata = await sharp(outputPath).metadata();
     expect(metadata.width).toBe(256);

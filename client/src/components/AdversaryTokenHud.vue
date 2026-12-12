@@ -232,7 +232,7 @@ export default {
         1: '#588278', // Tier 1
         2: '#59858f', // Tier 2
         3: '#8f5978', // Tier 3
-        4: '#f1c40f', // Gold
+        4: '#8f7159', // Tier 4
         5: '#e74c3c', // Crimson
       };
       return map[tier] || '#59858f';
