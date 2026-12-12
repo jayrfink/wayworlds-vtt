@@ -625,7 +625,7 @@ export default {
       const map = {
         1: '#588278', // Tier 1
         2: '#59858f', // Tier 2
-        3: '#9b59b6', // Purple
+        3: '#8f5978', // Tier 3
         4: '#f1c40f', // Gold
         5: '#e74c3c', // Crimson
       };

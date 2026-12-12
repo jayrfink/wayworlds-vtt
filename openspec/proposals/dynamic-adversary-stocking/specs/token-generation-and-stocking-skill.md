@@ -61,7 +61,7 @@ flowchart TD
   - Outer border ring colored by Threat Tier:
     - Tier 1: `#588278` (Muted Seafoam)
     - Tier 2: `#59858f` (Slate Teal)
-    - Tier 3: `#9b59b6` (Amethyst Purple)
+    - Tier 3: `#8f5978` (Muted Plum)
     - Tier 4: `#f1c40f` (Imperial Gold)
     - Tier 5: `#e74c3c` (Crimson Red)
   - Centered creature/NPC silhouette or stylized sci-fi portrait.

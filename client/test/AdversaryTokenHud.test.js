@@ -80,7 +80,7 @@ describe('AdversaryTokenHud Component', () => {
       const getColor = AdversaryTokenHud.methods.getTierColor;
       expect(getColor(1)).toBe('#588278');
       expect(getColor(2)).toBe('#59858f');
-      expect(getColor(3)).toBe('#9b59b6');
+      expect(getColor(3)).toBe('#8f5978');
       expect(getColor(4)).toBe('#f1c40f');
       expect(getColor(5)).toBe('#e74c3c');
     });

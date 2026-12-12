@@ -116,7 +116,7 @@ describe('imageGeneratorService', () => {
       const folderFiles = fs.readdirSync(path.dirname(fullTokenPath));
       expect(folderFiles.some((f) => f.startsWith('raw_'))).toBe(false);
 
-      // Ensure AI token art is left unbordered (no Tier 3 #9b59b6 ring baked into outer pixels)
+      // Ensure AI token art is left unbordered (no Tier 3 #8f5978 ring baked into outer pixels)
       const { data } = await sharp(fullTokenPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       const idx = (8 * 256 + 128) * 4;
       expect(data[idx]).toBeGreaterThan(85);
