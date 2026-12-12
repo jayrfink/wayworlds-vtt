@@ -179,4 +179,48 @@ describe('Database', () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('does not create oracle tables on fresh dbs and drops legacy oracle tables on startup', () => {
+    const oracleTables = [
+      'oracle_environments',
+      'oracle_arcs',
+      'oracle_fragments',
+      'oracle_session_logs',
+    ];
+
+    db = createTestDb();
+    for (const table of oracleTables) {
+      expect(
+        db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(table)
+      ).toBeUndefined();
+    }
+    db.close();
+    db = null;
+
+    const tmpDir = fs.mkdtempSync(path.join('/tmp', 'legacy-oracle-'));
+    const tmpDbPath = path.join(tmpDir, 'app.db');
+    try {
+      db = createDb(tmpDbPath);
+      db.exec(`
+        CREATE TABLE oracle_environments (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE);
+        CREATE TABLE oracle_arcs (id INTEGER PRIMARY KEY AUTOINCREMENT, environment_id INTEGER NOT NULL, title TEXT NOT NULL);
+        CREATE TABLE oracle_fragments (id INTEGER PRIMARY KEY AUTOINCREMENT, environment_id INTEGER NOT NULL, arc_id INTEGER, category TEXT NOT NULL, text_value TEXT NOT NULL);
+        CREATE TABLE oracle_session_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, environment_id INTEGER, arc_id INTEGER, source TEXT NOT NULL, text_content TEXT NOT NULL);
+      `);
+      db.close();
+
+      db = createDb(tmpDbPath);
+      for (const table of oracleTables) {
+        expect(
+          db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(table)
+        ).toBeUndefined();
+      }
+    } finally {
+      if (db) {
+        db.close();
+        db = null;
+      }
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });
