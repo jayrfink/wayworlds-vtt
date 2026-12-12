@@ -230,12 +230,12 @@ export default {
     getTierColor(tier) {
       const map = {
         1: '#588278', // Tier 1
-        2: '#3498db', // Blue
+        2: '#59858f', // Tier 2
         3: '#9b59b6', // Purple
         4: '#f1c40f', // Gold
         5: '#e74c3c', // Crimson
       };
-      return map[tier] || '#3498db';
+      return map[tier] || '#59858f';
     },
     calculateNewHp(currentHp, maxHp, inputStr) {
       const cur = Number(currentHp) || 0;
@@ -438,7 +438,7 @@ export default {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  border: 2px solid #3498db;
+  border: 2px solid #59858f;
   overflow: hidden;
   display: flex;
   align-items: center;

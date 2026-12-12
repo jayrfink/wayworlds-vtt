@@ -24,7 +24,7 @@ export function buildTokenPrompt({ prompt, name, species, category, weapon, armo
     if (armor) parts.push(`wearing ${armor}`);
   }
 
-  return `${parts.join(', ')}. Cinematic dark fantasy character portrait, high contrast, centered composition for circular tabletop battle token, dark dramatic lighting.`;
+  return `${parts.join(', ')}. Cinematic dark fantasy character portrait, high contrast, centered composition for circular tabletop battle token, dark dramatic lighting, no border, no frame, edge-to-edge full-bleed artwork.`;
 }
 
 /**
@@ -125,7 +125,7 @@ export async function generateAiImage(enhancedPrompt) {
 }
 
 /**
- * Generates AI token art in the specified folder (defaults to 'tokens') and applies circular mask + tier ring
+ * Generates AI token art in the specified folder (defaults to 'tokens') and leaves it unbordered (no embedded ring)
  */
 export async function generateTokenArtFromDescription({
   prompt,
@@ -179,6 +179,7 @@ export async function generateTokenArtFromDescription({
       category,
       label: name,
       size: 256,
+      includeRing: false,
     });
   } finally {
     if (fs.existsSync(rawFilePath)) {

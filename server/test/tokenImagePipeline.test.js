@@ -24,7 +24,7 @@ describe('Token Image & Circular Masking Pipeline', () => {
 
   it('maps Threat Tiers to distinct ring border colors', () => {
     expect(getTierRingColor(1)).toBe('#588278'); // Tier 1
-    expect(getTierRingColor(2)).toBe('#3498db'); // Blue
+    expect(getTierRingColor(2)).toBe('#59858f'); // Tier 2
     expect(getTierRingColor(3)).toBe('#9b59b6'); // Purple
     expect(getTierRingColor(4)).toBe('#f1c40f'); // Gold
     expect(getTierRingColor(5)).toBe('#e74c3c'); // Crimson
@@ -43,7 +43,7 @@ describe('Token Image & Circular Masking Pipeline', () => {
 
     expect(fs.existsSync(outputPath)).toBe(true);
     expect(result.outputPath).toBe(outputPath);
-    expect(result.ringColor).toBe('#3498db');
+    expect(result.ringColor).toBe('#59858f');
 
     const metadata = await sharp(outputPath).metadata();
     expect(metadata.width).toBe(256);
@@ -121,5 +121,42 @@ describe('Token Image & Circular Masking Pipeline', () => {
     const metadata = await sharp(outputPath).metadata();
     expect(metadata.width).toBe(256);
     expect(metadata.format).toBe('png');
+  });
+
+  it('outputs full-bleed unbordered PNG without embedded ring when includeRing is false', async () => {
+    const sourcePath = path.join(testOutputDir, 'raw_unbordered.png');
+    const outputPath = path.join(testOutputDir, 'unbordered_token.png');
+
+    await sharp({
+      create: {
+        width: 300,
+        height: 300,
+        channels: 3,
+        background: { r: 20, g: 140, b: 180 },
+      },
+    })
+      .png()
+      .toFile(sourcePath);
+
+    const result = await generateTokenRingImage({
+      label: 'Unbordered AI Token',
+      threatTier: 3,
+      category: 'npc',
+      sourceImagePath: sourcePath,
+      outputPath,
+      size: 256,
+      includeRing: false,
+    });
+
+    expect(fs.existsSync(outputPath)).toBe(true);
+    expect(result.ringColor).toBeNull();
+
+    const { data, info } = await sharp(outputPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    expect(info.width).toBe(256);
+    expect(info.height).toBe(256);
+    const idx = (8 * 256 + 128) * 4;
+    expect(data[idx]).toBe(20);
+    expect(data[idx + 1]).toBe(140);
+    expect(data[idx + 2]).toBe(180);
   });
 });

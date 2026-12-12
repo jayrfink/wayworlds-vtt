@@ -8,7 +8,7 @@ import sharp from 'sharp';
 export function getTierRingColor(tier) {
   const map = {
     1: '#588278', // Tier 1: Muted Seafoam/Minion
-    2: '#3498db', // Tier 2: Cobalt Blue (Regular/Soldier)
+    2: '#59858f', // Tier 2: Slate Teal (Regular/Soldier)
     3: '#9b59b6', // Tier 3: Amethyst Purple (Veteran/Apex)
     4: '#f1c40f', // Tier 4: Imperial Gold (Elite/Behemoth)
     5: '#e74c3c', // Tier 5: Crimson Red (Boss/Gargantuan)
@@ -110,6 +110,7 @@ export async function generateTokenRingImage({
   sourceImagePath = null,
   outputPath,
   size = 256,
+  includeRing = true,
 }) {
   const dir = path.dirname(outputPath);
   if (!fs.existsSync(dir)) {
@@ -119,31 +120,38 @@ export async function generateTokenRingImage({
   const ringColor = getTierRingColor(threatTier);
 
   if (sourceImagePath && fs.existsSync(sourceImagePath)) {
-    // Composite source image with circular mask and border ring
-    const radius = size / 2;
-    const strokeWidth = Math.max(4, Math.round(size * 0.035));
-    const innerRadius = radius - strokeWidth - 2;
+    if (!includeRing) {
+      await sharp(sourceImagePath)
+        .resize(size, size, { fit: 'cover' })
+        .png()
+        .toFile(outputPath);
+    } else {
+      // Composite source image with circular mask and border ring
+      const radius = size / 2;
+      const strokeWidth = Math.max(4, Math.round(size * 0.035));
+      const innerRadius = radius - strokeWidth - 2;
 
-    const maskSvg = Buffer.from(`
-      <svg width="${size}" height="${size}">
-        <circle cx="${radius}" cy="${radius}" r="${innerRadius}" fill="#fff" />
-      </svg>
-    `);
+      const maskSvg = Buffer.from(`
+        <svg width="${size}" height="${size}">
+          <circle cx="${radius}" cy="${radius}" r="${innerRadius}" fill="#fff" />
+        </svg>
+      `);
 
-    const ringSvg = Buffer.from(`
-      <svg width="${size}" height="${size}">
-        <circle cx="${radius}" cy="${radius}" r="${innerRadius}" fill="none" stroke="${ringColor}" stroke-width="${strokeWidth}" />
-      </svg>
-    `);
+      const ringSvg = Buffer.from(`
+        <svg width="${size}" height="${size}">
+          <circle cx="${radius}" cy="${radius}" r="${innerRadius}" fill="none" stroke="${ringColor}" stroke-width="${strokeWidth}" />
+        </svg>
+      `);
 
-    await sharp(sourceImagePath)
-      .resize(size, size, { fit: 'cover' })
-      .composite([
-        { input: maskSvg, blend: 'dest-in' },
-        { input: ringSvg, blend: 'over' },
-      ])
-      .png()
-      .toFile(outputPath);
+      await sharp(sourceImagePath)
+        .resize(size, size, { fit: 'cover' })
+        .composite([
+          { input: maskSvg, blend: 'dest-in' },
+          { input: ringSvg, blend: 'over' },
+        ])
+        .png()
+        .toFile(outputPath);
+    }
   } else {
     // Generate stylized SVG token
     const svg = buildTokenSvg({ label, threatTier, category, size, ringColor });
@@ -154,7 +162,7 @@ export async function generateTokenRingImage({
 
   return {
     outputPath,
-    ringColor,
+    ringColor: includeRing ? ringColor : null,
     format: 'png',
     size,
   };

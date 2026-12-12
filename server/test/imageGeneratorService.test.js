@@ -14,6 +14,8 @@ describe('imageGeneratorService', () => {
     expect(prompt).toContain('A scarred Frost Urkai raider with a notched greataxe');
     expect(prompt).toContain('Cinematic dark fantasy character portrait');
     expect(prompt).toContain('centered composition for circular tabletop battle token');
+    expect(prompt).toContain('no border');
+    expect(prompt).toContain('no frame');
   });
 
   it('builds prompt for NPC when no description is provided', () => {
@@ -113,6 +115,16 @@ describe('imageGeneratorService', () => {
       // Ensure no intermediate raw_*.jpg file was left behind in the folder
       const folderFiles = fs.readdirSync(path.dirname(fullTokenPath));
       expect(folderFiles.some((f) => f.startsWith('raw_'))).toBe(false);
+
+      // Ensure AI token art is left unbordered (no Tier 3 #9b59b6 ring baked into outer pixels)
+      const { data } = await sharp(fullTokenPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const idx = (8 * 256 + 128) * 4;
+      expect(data[idx]).toBeGreaterThan(85);
+      expect(data[idx]).toBeLessThan(115);
+      expect(data[idx + 1]).toBeGreaterThan(135);
+      expect(data[idx + 1]).toBeLessThan(165);
+      expect(data[idx + 2]).toBeGreaterThan(185);
+      expect(data[idx + 2]).toBeLessThan(215);
     } finally {
       global.fetch = origFetch;
       fs.rmSync(tempUploadDir, { recursive: true, force: true });

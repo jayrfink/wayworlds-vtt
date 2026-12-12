@@ -624,12 +624,12 @@ export default {
     getTierColor(tier) {
       const map = {
         1: '#588278', // Tier 1
-        2: '#3498db', // Blue
+        2: '#59858f', // Tier 2
         3: '#9b59b6', // Purple
         4: '#f1c40f', // Gold
         5: '#e74c3c', // Crimson
       };
-      return map[tier] || '#3498db';
+      return map[tier] || '#59858f';
     },
     buildSpawnPayload(params) {
       const { mode, selectedTemplateId, customForm, count, mapId, spawnHidden } = params;
@@ -813,7 +813,10 @@ export default {
 
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error || errData.message || 'Server failed to spawn adversaries');
+          const detail = errData.error && errData.message && errData.message !== errData.error
+            ? `${errData.error}: ${errData.message}`
+            : (errData.error || errData.message || 'Server failed to spawn adversaries');
+          throw new Error(detail);
         }
 
         const result = await res.json();

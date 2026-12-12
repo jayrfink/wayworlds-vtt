@@ -60,7 +60,7 @@ flowchart TD
 - Features:
   - Outer border ring colored by Threat Tier:
     - Tier 1: `#588278` (Muted Seafoam)
-    - Tier 2: `#3498db` (Cobalt Blue)
+    - Tier 2: `#59858f` (Slate Teal)
     - Tier 3: `#9b59b6` (Amethyst Purple)
     - Tier 4: `#f1c40f` (Imperial Gold)
     - Tier 5: `#e74c3c` (Crimson Red)
