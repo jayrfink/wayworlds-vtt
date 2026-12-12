@@ -758,9 +758,9 @@ function renderSingleToken(ctx, token, cellX, cellY, gSize, isSelected) {
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, radius + 4, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(88, 166, 255, 0.4)';
+    ctx.fillStyle = 'rgba(192, 192, 192, 0.4)';
     ctx.fill();
-    ctx.strokeStyle = '#58a6ff';
+    ctx.strokeStyle = '#c0c0c0';
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
