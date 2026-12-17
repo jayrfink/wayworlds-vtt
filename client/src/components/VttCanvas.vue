@@ -74,6 +74,10 @@ const props = defineProps({
     type: Object,
     default: () => ({ shape: 'circle', size: 3 }),
   },
+  snapToGrid: {
+    type: Boolean,
+    default: true,
+  },
 });
 
 const emit = defineEmits([
@@ -199,6 +203,7 @@ watch(
 const isPanning = ref(false);
 const panStart = { x: 0, y: 0 };
 const isSpacePressed = ref(false);
+let hoverWorldPos = null;
 
 // Multi-selection state
 const localSelectedTokenIds = ref([]);
@@ -213,6 +218,9 @@ const dragCell = ref({ x: 0, y: 0 });
 const dragStartCell = ref({ x: 0, y: 0 });
 const dragTokensList = ref([]);
 const wasGroupClickWithoutShift = ref(false);
+const dragStartPointer = ref({ x: 0, y: 0 });
+const dragStartScreen = ref({ x: 0, y: 0 });
+const dragHasMoved = ref(false);
 
 watch(
   () => props.selectedTokenIds,
@@ -394,6 +402,30 @@ const gridPx = computed(() => props.map?.grid_size || 40);
 const mapCols = computed(() => props.map?.width || 20);
 const mapRows = computed(() => props.map?.height || 20);
 
+function roundCoord(val) {
+  const r = Math.round(val * 100) / 100;
+  return r === 0 ? 0 : r;
+}
+
+function findHitTokenAtWorld(worldPos) {
+  const gx = worldPos.x / gridPx.value;
+  const gy = worldPos.y / gridPx.value;
+  const hitTestOrder = [...props.tokens].sort((a, b) => {
+    const sizeA = Number(a.size) || 1;
+    const sizeB = Number(b.size) || 1;
+    return sizeA - sizeB;
+  });
+  return (
+    hitTestOrder.find((t) => {
+      if (t.layer === 'gm' && !props.isGm) return false;
+      const tx = Number(t.x) || 0;
+      const ty = Number(t.y) || 0;
+      const size = Number(t.size) || 1;
+      return gx >= tx && gx < tx + size && gy >= ty && gy < ty + size;
+    }) || null
+  );
+}
+
 function getCellFromWorld(wx, wy) {
   const mapW = mapCols.value * gridPx.value;
   const mapH = mapRows.value * gridPx.value;
@@ -425,11 +457,14 @@ function resizeCanvas() {
   const rect = containerRef.value.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
   const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+  const nextW = Math.round(rect.width * dpr);
+  const nextH = Math.round(rect.height * dpr);
+  if (canvasRef.value.width === nextW && canvasRef.value.height === nextH) return;
   canvasRef.value.width = Math.round(rect.width * dpr);
   canvasRef.value.height = Math.round(rect.height * dpr);
   canvasRef.value.style.width = `${rect.width}px`;
   canvasRef.value.style.height = `${rect.height}px`;
-  requestRender();
+  drawCanvas();
 }
 
 function startRenderLoop() {
@@ -499,10 +534,13 @@ function drawCanvas() {
     const rawDx = dragCell.value.x - dragStartCell.value.x;
     const rawDy = dragCell.value.y - dragStartCell.value.y;
     const { deltaX, deltaY } = getGroupDeltas(rawDx, rawDy);
+    const shouldSnap = props.snapToGrid && (rawDx !== 0 || rawDy !== 0);
     for (const dt of dragTokensList.value) {
+      const rawTargetX = Math.max(0, Math.min(mapCols.value - dt.size, dt.origX + deltaX));
+      const rawTargetY = Math.max(0, Math.min(mapRows.value - dt.size, dt.origY + deltaY));
       const targetCell = {
-        x: Math.max(0, Math.min(mapCols.value - dt.size, dt.origX + deltaX)),
-        y: Math.max(0, Math.min(mapRows.value - dt.size, dt.origY + deltaY)),
+        x: shouldSnap ? Math.round(rawTargetX) : roundCoord(rawTargetX),
+        y: shouldSnap ? Math.round(rawTargetY) : roundCoord(rawTargetY),
       };
       drawGhostToken(ctx, dt.token, targetCell);
     }
@@ -798,8 +836,8 @@ function renderSingleToken(ctx, token, cellX, cellY, gSize, isSelected) {
   // Token Colored Ring Border
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-  ctx.strokeStyle = token.color || '#666666';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = token.color || (token.character_id ? '#52889c' : '#666666');
+  ctx.lineWidth = token.character_id ? 1.8 : 3;
   ctx.stroke();
   ctx.restore();
 
@@ -1026,6 +1064,24 @@ function drawMeasurementRuler(ctx) {
   ctx.restore();
 }
 
+function initTokenDragState(hitToken, worldPos, e, groupTokens) {
+  const origX = Number(hitToken.x) || 0;
+  const origY = Number(hitToken.y) || 0;
+  draggingToken.value = hitToken;
+  dragStartCell.value = { x: origX, y: origY };
+  dragCell.value = { x: origX, y: origY };
+  dragStartPointer.value = { x: worldPos.x / gridPx.value, y: worldPos.y / gridPx.value };
+  dragStartScreen.value = { x: e.clientX, y: e.clientY };
+  dragHasMoved.value = false;
+  dragTokensList.value = groupTokens.map((t) => ({
+    id: t.id,
+    origX: Number(t.x) || 0,
+    origY: Number(t.y) || 0,
+    size: Number(t.size) || 1,
+    token: t,
+  }));
+}
+
 function onMouseDown(e) {
   if (!props.map) return;
   const worldPos = getWorldFromScreen(e.clientX, e.clientY);
@@ -1072,26 +1128,7 @@ function onMouseDown(e) {
     }
 
     if (props.activeTool === 'select') {
-      // Hit-testing: smaller tokens on top take precedence over larger tokens underneath
-      const hitTestOrder = [...props.tokens].sort((a, b) => {
-        const sizeA = Number(a.size) || 1;
-        const sizeB = Number(b.size) || 1;
-        return sizeA - sizeB;
-      });
-      const hitToken = cell
-        ? hitTestOrder.find((t) => {
-            if (t.layer === 'gm' && !props.isGm) return false;
-            const tx = Number(t.x) || 0;
-            const ty = Number(t.y) || 0;
-            const size = Number(t.size) || 1;
-            return (
-              cell.x >= tx &&
-              cell.x < tx + size &&
-              cell.y >= ty &&
-              cell.y < ty + size
-            );
-          })
-        : null;
+      const hitToken = findHitTokenAtWorld(worldPos);
 
       if (hitToken) {
         const isShift = Boolean(e.shiftKey || e.ctrlKey || e.metaKey);
@@ -1112,49 +1149,22 @@ function onMouseDown(e) {
             emit('tokens-selected', allSelected);
             emit('token-selected', hitToken);
 
-            draggingToken.value = hitToken;
-            dragStartCell.value = { x: hitToken.x, y: hitToken.y };
-            dragCell.value = { x: hitToken.x, y: hitToken.y };
-            dragTokensList.value = allSelected.map((t) => ({
-              id: t.id,
-              origX: Number(t.x) || 0,
-              origY: Number(t.y) || 0,
-              size: Number(t.size) || 1,
-              token: t,
-            }));
+            initTokenDragState(hitToken, worldPos, e, allSelected);
             wasGroupClickWithoutShift.value = false;
           }
         } else {
           if (alreadySelected) {
             wasGroupClickWithoutShift.value = localSelectedTokenIds.value.length > 1;
             emit('token-selected', hitToken);
-            draggingToken.value = hitToken;
-            dragStartCell.value = { x: hitToken.x, y: hitToken.y };
-            dragCell.value = { x: hitToken.x, y: hitToken.y };
             const allSelected = props.tokens.filter((t) => localSelectedTokenIds.value.includes(t.id));
-            dragTokensList.value = allSelected.map((t) => ({
-              id: t.id,
-              origX: Number(t.x) || 0,
-              origY: Number(t.y) || 0,
-              size: Number(t.size) || 1,
-              token: t,
-            }));
+            initTokenDragState(hitToken, worldPos, e, allSelected);
           } else {
             wasGroupClickWithoutShift.value = false;
             localSelectedTokenIds.value = [hitToken.id];
             emit('tokens-selected', [hitToken]);
             emit('token-selected', hitToken);
 
-            draggingToken.value = hitToken;
-            dragStartCell.value = { x: hitToken.x, y: hitToken.y };
-            dragCell.value = { x: hitToken.x, y: hitToken.y };
-            dragTokensList.value = [{
-              id: hitToken.id,
-              origX: Number(hitToken.x) || 0,
-              origY: Number(hitToken.y) || 0,
-              size: Number(hitToken.size) || 1,
-              token: hitToken,
-            }];
+            initTokenDragState(hitToken, worldPos, e, [hitToken]);
           }
         }
       } else {
@@ -1175,27 +1185,9 @@ function onMouseDown(e) {
 }
 
 function onDoubleClick(e) {
-  if (props.activeTool !== 'select') return;
+  if (!props.map || props.activeTool !== 'select') return;
   const worldPos = getWorldFromScreen(e.clientX, e.clientY);
-  const cell = getCellFromWorld(worldPos.x, worldPos.y);
-  if (!cell) return;
-
-  const hitTestOrder = [...props.tokens].sort((a, b) => {
-    const sizeA = Number(a.size) || 1;
-    const sizeB = Number(b.size) || 1;
-    return sizeA - sizeB;
-  });
-  const hitToken = hitTestOrder.find((t) => {
-    const tx = Number(t.x) || 0;
-    const ty = Number(t.y) || 0;
-    const size = Number(t.size) || 1;
-    return (
-      cell.x >= tx &&
-      cell.x < tx + size &&
-      cell.y >= ty &&
-      cell.y < ty + size
-    );
-  });
+  const hitToken = findHitTokenAtWorld(worldPos);
   if (hitToken) {
     emit('token-dblclick', hitToken);
   }
@@ -1203,6 +1195,7 @@ function onDoubleClick(e) {
 
 function onMouseMove(e) {
   const worldPos = getWorldFromScreen(e.clientX, e.clientY);
+  hoverWorldPos = { x: worldPos.x, y: worldPos.y };
   const cell = getCellFromWorld(worldPos.x, worldPos.y);
 
   if (isPanning.value) {
@@ -1237,8 +1230,24 @@ function onMouseMove(e) {
     return;
   }
 
-  if (cell && draggingToken.value) {
-    dragCell.value = cell;
+  if (draggingToken.value) {
+    const gx = worldPos.x / gridPx.value;
+    const gy = worldPos.y / gridPx.value;
+    if (!dragHasMoved.value) {
+      const screenDist = Math.hypot(
+        e.clientX - dragStartScreen.value.x,
+        e.clientY - dragStartScreen.value.y
+      );
+      if (screenDist < 3) {
+        return;
+      }
+      dragHasMoved.value = true;
+    }
+    const freeX = dragStartCell.value.x + (gx - dragStartPointer.value.x);
+    const freeY = dragStartCell.value.y + (gy - dragStartPointer.value.y);
+    dragCell.value = props.snapToGrid
+      ? { x: Math.round(freeX), y: Math.round(freeY) }
+      : { x: roundCoord(freeX), y: roundCoord(freeY) };
     requestRender();
     return;
   }
@@ -1251,6 +1260,7 @@ function onMouseMove(e) {
 }
 
 function onMouseLeave(e) {
+  hoverWorldPos = null;
   fogHoverWorld.value = null;
   onMouseUp(e);
 }
@@ -1331,7 +1341,7 @@ function onMouseUp(e) {
     const rawDx = dragCell.value.x - dragStartCell.value.x;
     const rawDy = dragCell.value.y - dragStartCell.value.y;
 
-    if (rawDx !== 0 || rawDy !== 0) {
+    if (dragHasMoved.value && (rawDx !== 0 || rawDy !== 0)) {
       const { deltaX, deltaY } = getGroupDeltas(rawDx, rawDy);
       const movedTokens = [];
       const list = dragTokensList.value.length > 0 ? dragTokensList.value : [{
@@ -1343,8 +1353,10 @@ function onMouseUp(e) {
       }];
 
       for (const dt of list) {
-        const targetX = Math.max(0, Math.min(mapCols.value - dt.size, dt.origX + deltaX));
-        const targetY = Math.max(0, Math.min(mapRows.value - dt.size, dt.origY + deltaY));
+        const rawTargetX = Math.max(0, Math.min(mapCols.value - dt.size, dt.origX + deltaX));
+        const rawTargetY = Math.max(0, Math.min(mapRows.value - dt.size, dt.origY + deltaY));
+        const targetX = props.snapToGrid ? Math.round(rawTargetX) : roundCoord(rawTargetX);
+        const targetY = props.snapToGrid ? Math.round(rawTargetY) : roundCoord(rawTargetY);
         if (targetX !== dt.origX || targetY !== dt.origY) {
           movedTokens.push({
             id: dt.id,
@@ -1370,6 +1382,7 @@ function onMouseUp(e) {
     draggingToken.value = null;
     dragTokensList.value = [];
     wasGroupClickWithoutShift.value = false;
+    dragHasMoved.value = false;
     requestRender();
   }
 }
@@ -1483,6 +1496,16 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeyDown);
   window.removeEventListener('keyup', onKeyUp);
 });
+
+defineExpose({
+  getHoverGridPos() {
+    if (!hoverWorldPos || !props.map) return null;
+    return {
+      x: hoverWorldPos.x / gridPx.value,
+      y: hoverWorldPos.y / gridPx.value,
+    };
+  },
+});
 </script>
 
 <style scoped>
@@ -1499,6 +1522,9 @@ canvas {
   display: block;
   width: 100%;
   height: 100%;
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .cursor-pan {

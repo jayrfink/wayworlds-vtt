@@ -128,6 +128,7 @@ function migrate(db, dataDir = null) {
       grid_color TEXT DEFAULT '#333333',
       grid_line_width REAL NOT NULL DEFAULT 1,
       grid_visible INTEGER NOT NULL DEFAULT 1,
+      snap_to_grid INTEGER NOT NULL DEFAULT 1,
       is_active INTEGER NOT NULL DEFAULT 0,
       fog_enabled INTEGER NOT NULL DEFAULT 0,
       fog_data TEXT DEFAULT '[]',
@@ -292,6 +293,9 @@ if (!mapCols.includes('grid_line_width')) {
   }
 if (!mapCols.includes('grid_visible')) {
     db.exec('ALTER TABLE maps ADD COLUMN grid_visible INTEGER NOT NULL DEFAULT 1');
+  }
+if (!mapCols.includes('snap_to_grid')) {
+    db.exec('ALTER TABLE maps ADD COLUMN snap_to_grid INTEGER NOT NULL DEFAULT 1');
   }
 if (!mapCols.includes('hex_miles')) {
     db.exec('ALTER TABLE maps ADD COLUMN hex_miles REAL NOT NULL DEFAULT 6');
@@ -513,6 +517,8 @@ if (!mapCols.includes('map_type')) {
   if (!tokenCols.includes('vehicle_data')) {
     db.exec('ALTER TABLE tokens ADD COLUMN vehicle_data TEXT DEFAULT NULL');
   }
+
+  db.prepare("UPDATE tokens SET color = '#52889c' WHERE character_id IS NOT NULL AND (color IS NULL OR color = '' OR LOWER(color) = '#666666')").run();
 }
 
 export function createDb(dbPath = DEFAULT_DB_PATH) {

@@ -84,6 +84,18 @@
           <svg class="tool-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M5.5 5.5l13 13"/></svg> Clear All Pings
         </button>
 
+        <button
+          v-if="isGm && activeMap"
+          type="button"
+          class="btn-tool btn-snap-toggle"
+          :class="{ active: snapToGrid }"
+          :aria-pressed="snapToGrid"
+          :title="snapToGrid ? 'Snap to Grid is ON for this map (click for free token movement)' : 'Snap to Grid is OFF for this map (click to snap tokens to grid)'"
+          @click="toggleSnapToGrid"
+        >
+          <svg class="tool-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg> Snap: {{ snapToGrid ? 'On' : 'Off' }}
+        </button>
+
         <!-- GM Fog of War controls -->
         <button
           v-if="isGm"
@@ -383,7 +395,13 @@
         <!-- Dice Box Overlay -->
         <div id="dice-box" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 200;"></div>
 
+        <!-- Clipboard Copy/Paste Notice Toast -->
+        <div v-if="clipboardNotice" class="clipboard-toast" role="status">
+          {{ clipboardNotice }}
+        </div>
+
         <VttCanvas
+          ref="vttCanvasRef"
           :map="activeMap"
           :tokens="tokens"
           :pings="activePingsList"
@@ -404,6 +422,7 @@
           @ping-update="onPingUpdate"
           @ping-dismiss="onPingDismiss"
           :fog-eraser="fogEraser"
+          :snap-to-grid="snapToGrid"
           @fog-changed="onFogChanged"
         />
 
@@ -415,6 +434,7 @@
           @close="openHudTokenId = null"
           @update:token="onAdversaryTokenUpdate"
           @change-token="openHudTokenImageBrowser"
+          @copy-token="copyAdversaryTokens([$event])"
           @roll-attack="onAdversaryRollAttack"
           @roll-damage="onAdversaryRollDamage"
         />
@@ -479,27 +499,35 @@
               <div class="form-group grid-dimensions-group">
                 <label>Grid Dimensions (cells):</label>
                 <div class="grid-dimensions-row">
-                  <input
-                    type="number"
-                    list="rpg-grid-dimension-options"
-                    class="grid-width-input"
-                    v-model.number="activeMapForm.width"
-                    min="5"
-                    max="100"
-                    placeholder="Width"
-                    @change="updateActiveMapSettings"
-                  />
+                  <div class="grid-dimension-field">
+                    <span class="grid-dimension-sublabel">Width</span>
+                    <input
+                      type="number"
+                      list="rpg-grid-dimension-options"
+                      class="grid-width-input"
+                      v-model.number="activeMapForm.width"
+                      min="5"
+                      max="100"
+                      placeholder="Width"
+                      aria-label="Grid Width (cells)"
+                      @change="updateActiveMapSettings"
+                    />
+                  </div>
                   <span class="grid-dimensions-x">×</span>
-                  <input
-                    type="number"
-                    list="rpg-grid-dimension-options"
-                    class="grid-height-input"
-                    v-model.number="activeMapForm.height"
-                    min="5"
-                    max="100"
-                    placeholder="Height"
-                    @change="updateActiveMapSettings"
-                  />
+                  <div class="grid-dimension-field">
+                    <span class="grid-dimension-sublabel">Height</span>
+                    <input
+                      type="number"
+                      list="rpg-grid-dimension-options"
+                      class="grid-height-input"
+                      v-model.number="activeMapForm.height"
+                      min="5"
+                      max="100"
+                      placeholder="Height"
+                      aria-label="Grid Height (cells)"
+                      @change="updateActiveMapSettings"
+                    />
+                  </div>
                   <datalist id="rpg-grid-dimension-options">
                     <option v-for="n in gridDimensionOptions" :key="n" :value="n"></option>
                   </datalist>
@@ -507,13 +535,24 @@
               </div>
               <div class="form-group grid-visible-group">
                 <label class="grid-visible-label">
+                  <span>Show Grid Lines</span>
                   <input
                     type="checkbox"
                     class="grid-visible-checkbox"
                     v-model="activeMapForm.grid_visible"
                     @change="updateActiveMapSettings"
                   />
-                  Show Grid Lines (tokens still snap to grid)
+                </label>
+              </div>
+              <div class="form-group grid-visible-group">
+                <label class="grid-visible-label">
+                  <span>Snap Tokens to Grid</span>
+                  <input
+                    type="checkbox"
+                    class="snap-to-grid-checkbox"
+                    v-model="activeMapForm.snap_to_grid"
+                    @change="updateActiveMapSettings"
+                  />
                 </label>
               </div>
               <div class="form-group">
@@ -620,6 +659,15 @@
         <div v-show="!isTokenSidebarRolledUp" class="sidebar-content">
           <!-- Token Creation Button -->
           <button class="primary full-width btn-add-token" @click="openAddTokenModal">+ Add New Token</button>
+          <button
+            v-if="isGm && copiedAdversaryTokens.length > 0 && !selectedToken"
+            type="button"
+            class="secondary full-width btn-paste-sidebar"
+            title="Paste copied adversary token(s) onto map (Ctrl/Cmd+V)"
+            @click="pasteCopiedAdversaries({ useCursor: false })"
+          >
+            📥 Paste Copied Adversary ({{ copiedAdversaryTokens.length }})
+          </button>
 
           <!-- Selected Token Details -->
           <div v-if="selectedToken" class="section-box token-inspector">
@@ -629,7 +677,7 @@
             <div class="token-title-row">
               <span
                 class="token-color-badge"
-                :style="{ backgroundColor: selectedToken.color || '#666666' }"
+                :style="{ backgroundColor: selectedToken.color || getDefaultTokenColor(selectedToken) }"
               ></span>
               <h4>{{ selectedToken.name }}</h4>
             </div>
@@ -643,7 +691,7 @@
             <!-- Position -->
             <div class="info-row">
               <span class="label">Position:</span>
-              <span class="value">({{ selectedToken.x }}, {{ selectedToken.y }})</span>
+              <span class="value">({{ formatTokenCoord(selectedToken.x) }}, {{ formatTokenCoord(selectedToken.y) }})</span>
             </div>
 
             <!-- GM Player Visibility Toggle -->
@@ -706,6 +754,29 @@
 
             <!-- Action Buttons -->
             <div class="inspector-actions">
+              <div
+                v-if="isGm && (isCopyableAdversaryToken(selectedToken) || copiedAdversaryTokens.length > 0)"
+                class="copy-paste-actions"
+              >
+                <button
+                  v-if="isCopyableAdversaryToken(selectedToken)"
+                  type="button"
+                  class="secondary btn-copy-token"
+                  title="Copy selected adversary token(s) (Ctrl/Cmd+C)"
+                  @click="copySelectedAdversaries"
+                >
+                  📋 Copy
+                </button>
+                <button
+                  v-if="copiedAdversaryTokens.length > 0"
+                  type="button"
+                  class="secondary btn-paste-token"
+                  title="Paste copied adversary token(s) onto map (Ctrl/Cmd+V)"
+                  @click="pasteCopiedAdversaries({ useCursor: false })"
+                >
+                  📥 Paste ({{ copiedAdversaryTokens.length }})
+                </button>
+              </div>
               <button
                 v-if="(selectedToken.template || selectedToken.template_id || selectedToken.vehicle_data) && openHudTokenId !== selectedToken.id"
                 type="button"
@@ -729,7 +800,7 @@
                 @click="onTokenListClick($event, t)"
                 @dblclick="onTokenListDblClick(t)"
               >
-                <span class="token-dot" :style="{ backgroundColor: t.color || '#666666' }"></span>
+                <span class="token-dot" :style="{ backgroundColor: t.color || getDefaultTokenColor(t) }"></span>
                 <strong>{{ t.name }}</strong>
                 <span v-if="t.layer === 'gm'" class="token-hidden-badge" title="Hidden from Players">HIDDEN</span>
                 <small>({{ t.x }}, {{ t.y }})</small>
@@ -878,7 +949,7 @@
           <div class="form-group avatar-upload-section">
             <label>Token Image / Avatar (Optional)</label>
             <div class="avatar-upload-box">
-              <div class="avatar-preview-wrapper" :style="{ borderColor: newTokenForm.color || '#666666' }" title="Token Image Preview">
+              <div class="avatar-preview-wrapper" :style="{ borderColor: newTokenForm.color || '#52889c' }" title="Token Image Preview">
                 <img v-if="newTokenForm.avatar_url" :src="newTokenForm.avatar_url" alt="Token Preview" class="token-avatar-preview" />
                 <span v-else class="avatar-empty-placeholder">No Image</span>
               </div>
@@ -967,6 +1038,12 @@ import { registerVtt3dRollResponder, consumePendingSheetVttRoll } from '../utils
 import { getUserState, saveUserState, getSafeUserId } from '../utils/userState.js';
 import { playDiceSound, toggleMute as toggleDiceMute, isMuted as isDiceMuted } from '../services/diceAudio.js';
 import { getSavedDiceColors, saveDiceColors, getContrastingNumberColor } from '../utils/diceColorManager.js';
+import {
+  isCopyableAdversaryToken,
+  getNextAdversaryCopyName,
+  findOpenPasteCoords,
+  buildAdversaryPastePayload,
+} from '../utils/tokenClipboard.js';
 
 
 const authStore = useAuthStore();
@@ -1310,7 +1387,54 @@ const characters = ref([]);
 const panX = ref(initialVttState.panX ?? 50);
 const panY = ref(initialVttState.panY ?? 50);
 const activeTool = ref(initialVttState.activeTool || 'select');
+const snapToGrid = computed(() => activeMap.value?.snap_to_grid !== false && activeMap.value?.snap_to_grid !== 0);
 const zoomLevel = ref(initialVttState.zoomLevel ?? 1.0);
+
+async function toggleSnapToGrid() {
+  if (!isGm.value || !activeMap.value?.id) return;
+  const next = !snapToGrid.value;
+  const previous = activeMap.value;
+  activeMap.value = { ...previous, snap_to_grid: next };
+  try {
+    const res = await fetch(`/api/maps/${previous.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ snap_to_grid: next }),
+    });
+    if (res.ok) {
+      activeMap.value = await res.json();
+    } else {
+      activeMap.value = previous;
+    }
+  } catch (err) {
+    console.error('Failed to toggle snap to grid:', err);
+    activeMap.value = previous;
+  }
+}
+
+function formatTokenCoord(val) {
+  const n = Number(val);
+  return Number.isFinite(n) ? Number(n.toFixed(2)) : 0;
+}
+
+function getDefaultTokenColor(token) {
+  return token?.character_id ? '#52889c' : '#666666';
+}
+
+const vttCanvasRef = ref(null);
+const copiedAdversaryTokens = ref([]);
+const clipboardNotice = ref('');
+let clipboardNoticeTimer = null;
+
+function showClipboardNotice(msg) {
+  clipboardNotice.value = msg;
+  if (clipboardNoticeTimer) clearTimeout(clipboardNoticeTimer);
+  clipboardNoticeTimer = setTimeout(() => {
+    clipboardNotice.value = '';
+    clipboardNoticeTimer = null;
+  }, 2500);
+}
 const selectedTokenId = ref(initialVttState.selectedTokenId ?? null);
 const selectedTokenIds = ref(selectedTokenId.value ? [selectedTokenId.value] : []);
 
@@ -1513,6 +1637,7 @@ const activeMapForm = reactive({
   height: 20,
   grid_line_width: 1,
   grid_visible: true,
+  snap_to_grid: true,
   grid_size: 40,
   grid_color: '#333333',
   preset_bg: 'grid_only',
@@ -1534,7 +1659,7 @@ const newMapForm = reactive({
 const selectedCharacterId = ref(null);
 const newTokenForm = reactive({
   name: '',
-  color: '#666666',
+  color: '#52889c',
   avatar_url: '',
   x: 0,
   y: 0,
@@ -1615,7 +1740,7 @@ const selectedToken = computed(() => {
 // Watch selectedToken to sync reactive form (Bugs 12 & 31)
 watch(selectedToken, (newToken) => {
   if (newToken) {
-    selectedTokenForm.color = newToken.color || '#666666';
+    selectedTokenForm.color = newToken.color || getDefaultTokenColor(newToken);
     selectedTokenForm.size = newToken.size || 1;
     let effects = newToken.status_effects;
     if (typeof effects === 'string') {
@@ -1640,6 +1765,7 @@ watch(activeMap, (map) => {
     activeMapForm.height = map.height || 20;
     activeMapForm.grid_line_width = map.grid_line_width || 1;
     activeMapForm.grid_visible = map.grid_visible !== false && map.grid_visible !== 0;
+    activeMapForm.snap_to_grid = map.snap_to_grid !== false && map.snap_to_grid !== 0;
     activeMapForm.grid_size = map.grid_size || 40;
     activeMapForm.grid_color = map.grid_color || '#333333';
     activeMapForm.preset_bg = map.preset_bg || 'grid_only';
@@ -1728,6 +1854,7 @@ async function updateActiveMapSettings() {
         grid_size: activeMapForm.grid_size,
         grid_line_width: clampGridLineWidth(activeMapForm.grid_line_width),
         grid_visible: Boolean(activeMapForm.grid_visible),
+        snap_to_grid: Boolean(activeMapForm.snap_to_grid),
         grid_color: activeMapForm.grid_color,
         preset_bg: activeMapForm.preset_bg,
       }),
@@ -1930,7 +2057,7 @@ function openAddTokenModal() {
   createTokenError.value = '';
   selectedCharacterId.value = null;
   newTokenForm.name = '';
-  newTokenForm.color = '#666666';
+  newTokenForm.color = '#52889c';
   newTokenForm.avatar_url = '';
   const spawn = getEmptyCenterCoords();
   newTokenForm.x = spawn.x;
@@ -2009,6 +2136,9 @@ function onCharacterSelected() {
   if (char) {
     newTokenForm.name = char.name;
     if (char.avatar_url) newTokenForm.avatar_url = char.avatar_url;
+    if (!newTokenForm.color || newTokenForm.color.toLowerCase() === '#666666') {
+      newTokenForm.color = '#52889c';
+    }
   }
 }
 
@@ -2068,7 +2198,7 @@ async function onTokenMoved(payload) {
   const currentToken = tokens.value.find((t) => t.id === id);
   const color = (selectedToken.value && selectedToken.value.id === id)
     ? selectedTokenForm.color
-    : (currentToken?.color || '#666666');
+    : (currentToken?.color || getDefaultTokenColor(currentToken));
 
   if (currentToken) {
     currentToken.x = x;
@@ -2122,7 +2252,7 @@ async function onTokensMoved(movedList) {
       const cur = tokens.value.find((t) => t.id === item.id);
       const color = (selectedToken.value && selectedToken.value.id === item.id)
         ? selectedTokenForm.color
-        : (cur?.color || '#666666');
+        : (cur?.color || getDefaultTokenColor(cur));
       const res = await fetch(`/api/tokens/${item.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -2199,6 +2329,136 @@ function onTokenDblClick(token) {
   persistVttState();
   if (token.template || token.template_id || token.vehicle_data) {
     openHudTokenId.value = token.id;
+  }
+}
+
+function copyAdversaryTokens(tokenList) {
+  if (!isGm.value || !Array.isArray(tokenList)) return;
+  const copyables = tokenList.filter(isCopyableAdversaryToken);
+  if (!copyables.length) return;
+
+  copiedAdversaryTokens.value = copyables.map((t) => ({
+    id: t.id,
+    name: t.name,
+    color: t.color,
+    avatar_url: t.avatar_url || '',
+    x: Number(t.x) || 0,
+    y: Number(t.y) || 0,
+    size: Number(t.size) || 1,
+    max_hp: t.max_hp ?? t.template?.hp_max ?? null,
+    ess_current: t.template?.system_data?.ess_max ?? t.ess_current ?? null,
+    template_id: t.template_id || t.template?.template_id || null,
+    template: t.template || null,
+    layer: t.layer || 'character',
+    rotation: Number(t.rotation) || 0,
+    current_speed: Number(t.current_speed) || 0,
+    origMapId: activeMap.value?.id ?? null,
+  }));
+
+  const label =
+    copiedAdversaryTokens.value.length === 1
+      ? `Copied "${copiedAdversaryTokens.value[0].name}" (Ctrl/Cmd+V to paste)`
+      : `Copied ${copiedAdversaryTokens.value.length} adversary tokens (Ctrl/Cmd+V to paste)`;
+  showClipboardNotice(label);
+}
+
+function getSelectedTokenObjects() {
+  const selectedIds = selectedTokenIds.value.length
+    ? selectedTokenIds.value
+    : (selectedToken.value ? [selectedToken.value.id] : []);
+  const selectedList = tokens.value.filter((t) => selectedIds.includes(t.id));
+  if (!selectedList.length && selectedToken.value) {
+    selectedList.push(selectedToken.value);
+  }
+  return selectedList;
+}
+
+function copySelectedAdversaries() {
+  copyAdversaryTokens(getSelectedTokenObjects());
+}
+
+async function pasteCopiedAdversaries({ useCursor = false } = {}) {
+  if (!isGm.value || !activeMap.value || copiedAdversaryTokens.value.length === 0) return;
+
+  const mapId = activeMap.value.id;
+  const mapWidth = activeMap.value.width || 20;
+  const mapHeight = activeMap.value.height || 20;
+  const first = copiedAdversaryTokens.value[0];
+
+  let anchor = useCursor ? vttCanvasRef.value?.getHoverGridPos() : null;
+  if (!anchor) {
+    if (first.origMapId === mapId) {
+      anchor = { x: Number(first.x) || 0, y: Number(first.y) || 0 };
+    } else {
+      anchor = { x: Math.floor(mapWidth / 2), y: Math.floor(mapHeight / 2) };
+    }
+  }
+
+  const existingNames = (tokens.value || []).map((t) => t.name).filter(Boolean);
+  const occupiedTokens = (tokens.value || []).map((t) => ({
+    x: Number(t.x) || 0,
+    y: Number(t.y) || 0,
+    size: Number(t.size) || 1,
+  }));
+
+  const pastedTokens = [];
+
+  for (const src of copiedAdversaryTokens.value) {
+    const relDx = (Number(src.x) || 0) - (Number(first.x) || 0);
+    const relDy = (Number(src.y) || 0) - (Number(first.y) || 0);
+    const coords = findOpenPasteCoords({
+      mapWidth,
+      mapHeight,
+      existingTokens: occupiedTokens,
+      targetX: anchor.x + relDx,
+      targetY: anchor.y + relDy,
+      size: Number(src.size) || 1,
+      snapToGrid: snapToGrid.value,
+    });
+    const nextName = getNextAdversaryCopyName(src.name, existingNames);
+    const payload = buildAdversaryPastePayload({
+      sourceToken: src,
+      mapId,
+      x: coords.x,
+      y: coords.y,
+      name: nextName,
+    });
+
+    try {
+      const res = await fetch('/api/tokens', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        if (!tokens.value.some((t) => t.id === created.id)) {
+          tokens.value.push(created);
+        }
+        pastedTokens.push(created);
+        existingNames.push(created.name);
+        occupiedTokens.push({
+          x: Number(created.x) || 0,
+          y: Number(created.y) || 0,
+          size: Number(created.size) || 1,
+        });
+      }
+    } catch (err) {
+      console.error('Failed to paste adversary token:', err);
+    }
+  }
+
+  if (pastedTokens.length > 0) {
+    tokens.value = [...tokens.value];
+    selectedTokenIds.value = pastedTokens.map((t) => t.id);
+    selectedTokenId.value = pastedTokens[0].id;
+    persistVttState();
+    const label =
+      pastedTokens.length === 1
+        ? `Pasted "${pastedTokens[0].name}"`
+        : `Pasted ${pastedTokens.length} adversary tokens`;
+    showClipboardNotice(label);
   }
 }
 
@@ -2985,6 +3245,28 @@ function onKeyDown(e) {
     if (showPercentileHud.value || showDamageHud.value || showDmgMenu.value) {
       clearDice();
     }
+    return;
+  }
+
+  const targetTag = e.target?.tagName;
+  if (targetTag === 'INPUT' || targetTag === 'TEXTAREA' || targetTag === 'SELECT' || e.target?.isContentEditable) {
+    return;
+  }
+
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && isGm.value) {
+    const key = typeof e.key === 'string' ? e.key.toLowerCase() : '';
+    if (key === 'c') {
+      const textSel = typeof window !== 'undefined' ? window.getSelection?.()?.toString() : '';
+      if (textSel) return;
+      const hasCopyable = getSelectedTokenObjects().some(isCopyableAdversaryToken);
+      if (hasCopyable) {
+        e.preventDefault();
+        copySelectedAdversaries();
+      }
+    } else if (key === 'v' && copiedAdversaryTokens.value.length > 0) {
+      e.preventDefault();
+      pasteCopiedAdversaries({ useCursor: true });
+    }
   }
 }
 
@@ -3056,6 +3338,10 @@ onBeforeUnmount(() => {
   if (damageHudTimeout) clearTimeout(damageHudTimeout);
   if (percentileHudTimeout) clearTimeout(percentileHudTimeout);
   if (initiativeHudTimeout) clearTimeout(initiativeHudTimeout);
+  if (clipboardNoticeTimer) {
+    clearTimeout(clipboardNoticeTimer);
+    clipboardNoticeTimer = null;
+  }
   if (diceBoxInstance) {
     try {
       diceBoxInstance.clear();
@@ -3093,12 +3379,23 @@ onBeforeUnmount(() => {
   pointer-events: none !important;
 }
 
+#dice-box {
+  overflow: hidden;
+  contain: strict;
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
 /* Initiative Floating HUD */
 .initiative-hud-banner {
   position: absolute;
   top: 70px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate3d(-50%, 0, 0);
+  will-change: opacity, transform;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   background: rgba(13, 17, 23, 0.95);
   border: 2px solid var(--theme-bright, #b5eeff);
   box-shadow: 0 0 20px rgba(181, 238, 255, 0.45), 0 8px 32px rgba(0, 0, 0, 0.8);
@@ -3107,7 +3404,6 @@ onBeforeUnmount(() => {
   min-width: 290px;
   cursor: pointer;
   z-index: 250;
-  backdrop-filter: blur(8px);
 }
 .initiative-hud-banner .hud-header {
   display: flex;
@@ -3393,6 +3689,9 @@ onBeforeUnmount(() => {
   border-radius: var(--radius);
   border: 1px solid var(--border);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .vtt-toolbar button {
@@ -3737,7 +4036,10 @@ onBeforeUnmount(() => {
   position: absolute;
   top: 24px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate3d(-50%, 0, 0);
+  will-change: opacity, transform;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   background: rgba(13, 17, 23, 0.94);
   border: 2px solid var(--theme-bright, #38bdf8);
   border-radius: 8px;
@@ -3751,7 +4053,6 @@ onBeforeUnmount(() => {
   gap: 4px;
   cursor: pointer;
   user-select: none;
-  backdrop-filter: blur(8px);
 }
 
 .damage-hud-banner .hud-header {
@@ -3811,7 +4112,10 @@ onBeforeUnmount(() => {
   position: absolute;
   top: 24px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate3d(-50%, 0, 0);
+  will-change: opacity, transform;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   background: rgba(13, 17, 23, 0.94);
   border: 2px solid var(--theme-bright, #38bdf8);
   border-radius: 8px;
@@ -3825,7 +4129,6 @@ onBeforeUnmount(() => {
   gap: 4px;
   cursor: pointer;
   user-select: none;
-  backdrop-filter: blur(8px);
 }
 
 .percentile-hud-banner .hud-header {
@@ -3893,12 +4196,12 @@ onBeforeUnmount(() => {
 /* Transitions */
 .hud-pop-enter-active,
 .hud-pop-leave-active {
-  transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  transition: opacity 0.18s ease, transform 0.18s ease;
 }
 .hud-pop-enter-from,
 .hud-pop-leave-to {
   opacity: 0;
-  transform: translate(-50%, -20px) scale(0.9);
+  transform: translate3d(-50%, -10px, 0);
 }
 
 /* DMG Menu Dropdown Card */
@@ -3941,6 +4244,8 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 0;
   height: 100%;
+  overflow: hidden;
+  isolation: isolate;
 }
 
 /* GM Drawer Backdrop & Modal */
@@ -3983,6 +4288,9 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .drawer-header,
@@ -4029,6 +4337,9 @@ onBeforeUnmount(() => {
   flex-direction: column;
   z-index: 10;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .token-sidebar.token-sidebar-rolled-up {
@@ -4044,6 +4355,9 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .token-sidebar .sidebar-header {
@@ -4070,8 +4384,6 @@ onBeforeUnmount(() => {
 
 .section-box {
   background: rgba(0, 0, 0, 0.35);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 14px;
@@ -4553,10 +4865,39 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 10px rgba(248, 81, 73, 0.45);
 }
 
+.copy-paste-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.copy-paste-actions button {
+  flex: 1;
+}
+
+.btn-paste-sidebar {
+  margin-top: 6px;
+}
+
+.clipboard-toast {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 150;
+  pointer-events: none;
+  background: rgba(13, 17, 23, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
 .size-select {
   background: rgba(0, 0, 0, 0.40) !important;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
   border: 1px solid var(--border) !important;
   border-radius: var(--radius);
   padding: 6px 10px;
@@ -4643,6 +4984,9 @@ onBeforeUnmount(() => {
   left: 16px;
   z-index: 105;
   pointer-events: auto;
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .roll-log-pill-row {
@@ -4953,17 +5297,62 @@ onBeforeUnmount(() => {
 
 .grid-dimensions-row {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 8px;
 }
 
-.grid-dimensions-row input {
+.grid-dimension-field {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.grid-dimension-sublabel {
+  font-size: 11px;
+  color: var(--text-secondary, #8b949e);
+}
+
+.grid-dimensions-row input {
+  width: 100%;
   min-width: 0;
 }
 
 .grid-dimensions-x {
   color: #8b949e;
+  padding-bottom: 8px;
+}
+
+.grid-visible-group {
+  margin-bottom: 6px;
+}
+
+.grid-visible-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.grid-visible-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.grid-visible-label input[type="checkbox"]:focus {
+  box-shadow: none;
+  outline: 1px solid var(--theme-bright, #cecece);
+  outline-offset: 2px;
 }
 
 .visibility-section {

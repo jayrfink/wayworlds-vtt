@@ -8,13 +8,12 @@ describe('VttCanvas Hit-Testing, Event Handling & Lifecycle Polish', () => {
 
   it('casts tx, ty, and size to Number in onMouseDown hit-testing', () => {
     const mouseSection = content.slice(content.indexOf('function onMouseDown'), content.indexOf('function onMouseMove'));
-    expect(mouseSection).toContain('const tx = Number(t.x) || 0;');
-    expect(mouseSection).toContain('const ty = Number(t.y) || 0;');
-    expect(mouseSection).toContain('const size = Number(t.size) || 1;');
-    expect(mouseSection).toContain('cell.x >= tx &&');
-    expect(mouseSection).toContain('cell.x < tx + size &&');
-    expect(mouseSection).toContain('cell.y >= ty &&');
-    expect(mouseSection).toContain('cell.y < ty + size');
+    const hitSection = content.slice(content.indexOf('function findHitTokenAtWorld'), content.indexOf('function getCellFromWorld'));
+    expect(mouseSection).toContain('findHitTokenAtWorld(worldPos)');
+    expect(hitSection).toContain('const tx = Number(t.x) || 0;');
+    expect(hitSection).toContain('const ty = Number(t.y) || 0;');
+    expect(hitSection).toContain('const size = Number(t.size) || 1;');
+    expect(hitSection).toContain('gx >= tx && gx < tx + size && gy >= ty && gy < ty + size');
   });
 
   it('emits updates without mutating props directly in asset event handlers', () => {
@@ -89,8 +88,10 @@ describe('VttCanvas Hit-Testing, Event Handling & Lifecycle Polish', () => {
 
     it('sorts hit-testing order in onMouseDown so smaller tokens on top are clicked first', () => {
       const mouseSection = content.slice(content.indexOf('function onMouseDown'), content.indexOf('function onMouseMove'));
-      expect(mouseSection).toContain('const hitTestOrder = [...props.tokens].sort(');
-      expect(mouseSection).toContain('sizeA - sizeB');
+      const hitSection = content.slice(content.indexOf('function findHitTokenAtWorld'), content.indexOf('function getCellFromWorld'));
+      expect(mouseSection).toContain('findHitTokenAtWorld(worldPos)');
+      expect(hitSection).toContain('const hitTestOrder = [...props.tokens].sort(');
+      expect(hitSection).toContain('sizeA - sizeB');
     });
   });
 

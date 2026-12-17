@@ -47,7 +47,18 @@ function clampRotation(value, fallback = 0) {
   return mod < 0 ? mod + 360 : mod;
 }
 
+function clampTokenCoord(value, fallback = 0) {
+  if (value === null || value === undefined || value === '') return fallback;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  const clamped = Math.max(-1000, Math.min(10000, n));
+  const rounded = Math.round(clamped * 100) / 100;
+  return rounded === 0 ? 0 : rounded;
+}
+
 const MAP_TYPES = ['rpg', 'world'];
+const DEFAULT_TOKEN_COLOR = '#666666';
+const DEFAULT_PLAYER_TOKEN_COLOR = '#52889c';
 
 function clampHexMiles(value, fallback = 6) {
   const n = Number(value);
@@ -61,6 +72,7 @@ function formatMap(row) {
     ...row,
     fog_enabled: Boolean(row.fog_enabled),
     grid_visible: row.grid_visible === undefined ? true : Boolean(row.grid_visible),
+    snap_to_grid: row.snap_to_grid === undefined ? true : Boolean(row.snap_to_grid),
     fog_data: safeJsonParse(row.fog_data, []),
   };
 }
@@ -69,7 +81,7 @@ export function formatToken(row, db = null) {
   if (!row) return null;
   const token = {
     ...row,
-    color: row.color || '#666666',
+    color: row.color || (row.character_id ? DEFAULT_PLAYER_TOKEN_COLOR : DEFAULT_TOKEN_COLOR),
     status_effects: safeJsonParse(row.status_effects, []),
     conditions: safeJsonParse(row.conditions, []),
     template_id: row.template_id || null,
@@ -184,6 +196,7 @@ export function createMapRouter(db, io) {
         grid_color = '#333333',
         grid_line_width = 1,
         grid_visible = true,
+        snap_to_grid = true,
         is_active = 0,
         fog_data = [],
       } = req.body;
@@ -215,15 +228,15 @@ export function createMapRouter(db, io) {
         const stmt = db.prepare(`
           INSERT INTO maps (
             user_id, name, map_type, background_url, preset_bg, width, height,
-            grid_size, grid_color, grid_line_width, grid_visible, is_active, fog_enabled, fog_data, hex_miles
+            grid_size, grid_color, grid_line_width, grid_visible, snap_to_grid, is_active, fog_enabled, fog_data, hex_miles
           ) VALUES (
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
           )
         `);
 
         return stmt.run(
           req.session.userId, name, map_type, background_url, preset_bg, cleanWidth, cleanHeight,
-          cleanGridSize, cleanGridColor, clampLineWidth(grid_line_width), grid_visible ? 1 : 0, is_active ? 1 : 0, fog_enabled ? 1 : 0, fogDataStr,
+          cleanGridSize, cleanGridColor, clampLineWidth(grid_line_width), grid_visible ? 1 : 0, snap_to_grid ? 1 : 0, is_active ? 1 : 0, fog_enabled ? 1 : 0, fogDataStr,
           clampHexMiles(req.body.hex_miles, 6)
         );
       });
@@ -305,6 +318,7 @@ export function createMapRouter(db, io) {
         grid_color = existing.grid_color,
         grid_line_width = existing.grid_line_width,
         grid_visible = existing.grid_visible,
+        snap_to_grid = existing.snap_to_grid,
         fog_enabled = existing.fog_enabled,
         is_active = existing.is_active,
         fog_data = safeJsonParse(existing.fog_data, []),
@@ -331,14 +345,14 @@ export function createMapRouter(db, io) {
         const stmt = db.prepare(`
           UPDATE maps SET
             name = ?, background_url = ?, preset_bg = ?, width = ?, height = ?,
-            grid_size = ?, grid_color = ?, grid_line_width = ?, grid_visible = ?, is_active = ?, fog_enabled = ?, fog_data = ?, hex_miles = ?,
+            grid_size = ?, grid_color = ?, grid_line_width = ?, grid_visible = ?, snap_to_grid = ?, is_active = ?, fog_enabled = ?, fog_data = ?, hex_miles = ?,
             updated_at = CURRENT_TIMESTAMP
           WHERE id = ?
         `);
 
         stmt.run(
           name, background_url, preset_bg, cleanWidth, cleanHeight,
-          cleanGridSize, cleanGridColor, clampLineWidth(grid_line_width, existing.grid_line_width ?? 1), grid_visible ? 1 : 0, is_active ? 1 : 0, fog_enabled ? 1 : 0, fogDataStr,
+          cleanGridSize, cleanGridColor, clampLineWidth(grid_line_width, existing.grid_line_width ?? 1), grid_visible ? 1 : 0, snap_to_grid ? 1 : 0, is_active ? 1 : 0, fog_enabled ? 1 : 0, fogDataStr,
           clampHexMiles(req.body.hex_miles, existing.hex_miles ?? 6),
           req.params.id
         );
@@ -463,7 +477,7 @@ export function createTokenRouter(db, io) {
         map_id,
         character_id = null,
         name,
-        color = '#666666',
+        color,
         avatar_url = '',
         x = 0,
         y = 0,
@@ -533,9 +547,10 @@ export function createTokenRouter(db, io) {
 
       // Enforce layer: non-GMs can only create tokens on the 'character' layer
       const cleanLayer = isGM ? layer : 'character';
-      const cleanColor = color ? color.trim() : '#666666';
-      const cleanX = Number.isFinite(Number(x)) ? Math.max(-1000, Math.min(10000, Math.round(Number(x)))) : 0;
-      const cleanY = Number.isFinite(Number(y)) ? Math.max(-1000, Math.min(10000, Math.round(Number(y)))) : 0;
+      const defaultColor = character_id ? DEFAULT_PLAYER_TOKEN_COLOR : DEFAULT_TOKEN_COLOR;
+      const cleanColor = color ? color.trim() : defaultColor;
+      const cleanX = clampTokenCoord(x, 0);
+      const cleanY = clampTokenCoord(y, 0);
       const cleanSize = clampSize(size, 1);
       const cleanRotation = clampRotation(rotation, 0);
       const cleanSpeed = Number.isFinite(Number(current_speed)) ? Number(current_speed) : 0;
@@ -611,8 +626,9 @@ export function createTokenRouter(db, io) {
       const character_id = !isGM ? existing.character_id : (req.body.character_id ?? existing.character_id);
       const template_id = !isGM ? existing.template_id : (req.body.template_id ?? existing.template_id);
       const name = req.body.name ?? existing.name;
+      const fallbackColor = character_id ? DEFAULT_PLAYER_TOKEN_COLOR : DEFAULT_TOKEN_COLOR;
       const color = req.body.color !== undefined
-        ? (req.body.color ? req.body.color.trim() : '#666666')
+        ? (req.body.color ? req.body.color.trim() : fallbackColor)
         : existing.color;
       const avatar_url = req.body.avatar_url ?? existing.avatar_url;
       const x = req.body.x ?? existing.x;
@@ -659,8 +675,8 @@ export function createTokenRouter(db, io) {
         ? safeJsonParse(existing.vehicle_data, null)
         : (req.body.vehicle_data !== undefined ? req.body.vehicle_data : safeJsonParse(existing.vehicle_data, null));
 
-      const cleanX = Number.isFinite(Number(x)) ? Math.max(-1000, Math.min(10000, Math.round(Number(x)))) : existing.x;
-      const cleanY = Number.isFinite(Number(y)) ? Math.max(-1000, Math.min(10000, Math.round(Number(y)))) : existing.y;
+      const cleanX = clampTokenCoord(x, existing.x);
+      const cleanY = clampTokenCoord(y, existing.y);
 
       const positionChanged = (req.body.x !== undefined && cleanX !== existing.x) ||
                               (req.body.y !== undefined && cleanY !== existing.y);

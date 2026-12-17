@@ -60,8 +60,9 @@
     "category": "Weapon",
     "weight_lbs": 6,
     "damage_dice": "3d10",
-    "properties": "Heavy, Two-Handed",
-    "capabilities": "Damage: 3d10 | Heavy, Two-Handed"
+    "properties": "Heavy, Two-Handed - Knock back opponent",
+    "capabilities": "Damage: 3d10 | Heavy, Two-Handed",
+    "cost": 20
   },
   {
     "name": "Greataxe",
@@ -206,5 +207,54 @@
     "properties": "Pole Arm",
     "capabilities": "Damage: 1d10 | Pole Arm",
     "damage_dice": "1d10"
+  },
+  {
+    "name": "Dual Scimitar",
+    "category": "Weapon",
+    "weight_lbs": 2,
+    "properties": "Slash, Pommel Bash",
+    "damage_dice": "2d10"
+  },
+  {
+    "name": "Adventuring Clothes",
+    "category": "Gear",
+    "weight_lbs": 1,
+    "properties": "Weather worn cloaks, tunics, boots etc",
+    "cost": 1
+  },
+  {
+    "name": "Backpack",
+    "category": "Gear",
+    "weight_lbs": 1,
+    "properties": "Storage",
+    "cost": 1
+  },
+  {
+    "name": "Shoulder bag",
+    "category": "Gear",
+    "weight_lbs": 1,
+    "properties": "Storage",
+    "cost": 1
+  },
+  {
+    "name": "Quiver",
+    "category": "Gear",
+    "weight_lbs": 1,
+    "properties": "Storage",
+    "cost": 1
+  },
+  {
+    "name": "14d of Rations",
+    "category": "Gear",
+    "weight_lbs": 2,
+    "properties": "Food",
+    "cost": 2
+  },
+  {
+    "name": "Water/Wine Skin",
+    "category": "Gear",
+    "weight_lbs": 1,
+    "properties": "Liquid Storage/Carry",
+    "cost": 2
   }
 ]

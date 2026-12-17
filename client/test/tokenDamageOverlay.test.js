@@ -105,31 +105,53 @@ describe('Token Damage & Wounded Red Overlay', () => {
   describe('drawTokenDamageOverlay', () => {
     function createMockCtx() {
       const stops = [];
+      const fillStyles = [];
+      const points = [];
       const gradientMock = {
         addColorStop: vi.fn((offset, color) => stops.push({ offset, color })),
       };
-      return {
+      const ctx = {
         stops,
+        fillStyles,
+        points,
         gradientMock,
         save: vi.fn(),
         restore: vi.fn(),
         beginPath: vi.fn(),
         arc: vi.fn(),
         clip: vi.fn(),
-        fill: vi.fn(),
+        moveTo: vi.fn((x, y) => points.push({ x, y })),
+        lineTo: vi.fn((x, y) => points.push({ x, y })),
+        quadraticCurveTo: vi.fn(),
+        closePath: vi.fn(),
+        stroke: vi.fn(),
+        fill: vi.fn(() => fillStyles.push(ctx.fillStyle)),
         createLinearGradient: vi.fn(() => gradientMock),
         fillStyle: null,
+        strokeStyle: null,
+        lineWidth: 1,
+        lineCap: 'butt',
       };
+      return ctx;
     }
 
-    it('draws full transparent red circle when state is "dead"', () => {
+    it('draws full transparent red circle and dark maroon paintbrushed X inside border when state is "dead"', () => {
       const ctx = createMockCtx();
-      drawTokenDamageOverlay(ctx, 'dead', 100, 100, 20);
+      const cx = 100;
+      const cy = 100;
+      const radius = 20;
+      drawTokenDamageOverlay(ctx, 'dead', cx, cy, radius);
 
       expect(ctx.save).toHaveBeenCalled();
-      expect(ctx.arc).toHaveBeenCalledWith(100, 100, 20, 0, Math.PI * 2);
-      expect(ctx.fillStyle).toBe('rgba(230, 15, 15, 0.62)');
-      expect(ctx.fill).toHaveBeenCalled();
+      expect(ctx.arc).toHaveBeenCalledWith(cx, cy, radius, 0, Math.PI * 2);
+      expect(ctx.arc).toHaveBeenCalledWith(cx, cy, radius - 2, 0, Math.PI * 2);
+      expect(ctx.fillStyles[0]).toBe('rgba(230, 15, 15, 0.62)');
+      expect(ctx.fillStyles).toContain('rgba(74, 8, 22, 0.92)');
+      expect(ctx.stroke).toHaveBeenCalled();
+      expect(ctx.points.length).toBeGreaterThan(0);
+      for (const pt of ctx.points) {
+        expect(Math.hypot(pt.x - cx, pt.y - cy)).toBeLessThan(radius - 2);
+      }
       expect(ctx.restore).toHaveBeenCalled();
     });
 
@@ -142,6 +164,7 @@ describe('Token Damage & Wounded Red Overlay', () => {
       expect(ctx.stops[0].offset).toBe(0);
       expect(ctx.stops[ctx.stops.length - 1]).toEqual({ offset: 1, color: 'rgba(255, 25, 25, 0)' });
       expect(ctx.fill).toHaveBeenCalled();
+      expect(ctx.stroke).not.toHaveBeenCalled();
     });
 
     it('draws higher bottom-up linear gradient when state is "critical"', () => {
@@ -153,6 +176,7 @@ describe('Token Damage & Wounded Red Overlay', () => {
       expect(ctx.stops[0].offset).toBe(0);
       expect(ctx.stops[ctx.stops.length - 1]).toEqual({ offset: 1, color: 'rgba(255, 20, 20, 0)' });
       expect(ctx.fill).toHaveBeenCalled();
+      expect(ctx.stroke).not.toHaveBeenCalled();
     });
   });
 });

@@ -1231,8 +1231,20 @@ input[type="file"]::-webkit-file-upload-button:hover {
   pointer-events: none !important;
 }
 
+#dice-box {
+  overflow: hidden;
+  contain: strict;
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
 #dice-box canvas {
+  display: block;
   width: 100% !important;
   height: 100% !important;
   pointer-events: none !important;
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }

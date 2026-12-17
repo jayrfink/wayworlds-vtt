@@ -3,16 +3,6 @@
     <!-- Header -->
     <div class="hud-header">
       <div class="hud-header-left">
-        <div
-          class="hud-avatar-circle"
-          :class="{ 'gm-clickable': isGm }"
-          :style="{ borderColor: tierColor }"
-          :title="isGm ? 'Click to change token image' : ''"
-          @click="isGm && $emit('change-token', token)"
-        >
-          <img v-if="token.avatar_url" :src="token.avatar_url" alt="Token" />
-          <span v-else class="hud-avatar-placeholder">👤</span>
-        </div>
         <div class="hud-title-box">
           <h3 class="hud-token-name">{{ token.name || 'Adversary' }}</h3>
           <span v-if="template" class="hud-tier-badge" :style="{ backgroundColor: tierColor }">
@@ -21,6 +11,15 @@
         </div>
       </div>
       <div class="hud-header-actions">
+        <button
+          v-if="isGm"
+          type="button"
+          class="btn-hud-copy-token"
+          title="Copy this adversary token (Ctrl/Cmd+C) to paste more"
+          @click="$emit('copy-token', token)"
+        >
+          📋 Copy
+        </button>
         <button
           v-if="isGm"
           type="button"
@@ -190,7 +189,7 @@ export default {
       default: false,
     },
   },
-  emits: ['close', 'update:token', 'roll-attack', 'roll-damage', 'change-token'],
+  emits: ['close', 'update:token', 'roll-attack', 'roll-damage', 'change-token', 'copy-token'],
   data() {
     return {
       availableConditions: [
@@ -362,16 +361,7 @@ export default {
   transition: all 0.15s ease;
 }
 
-.hud-avatar-circle.gm-clickable {
-  cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.hud-avatar-circle.gm-clickable:hover {
-  transform: scale(1.08);
-  box-shadow: 0 0 8px rgba(0, 255, 255, 0.45);
-}
-
+.btn-hud-copy-token,
 .btn-hud-change-token {
   background: rgba(56, 189, 248, 0.15);
   border: 1px solid rgba(56, 189, 248, 0.5);
@@ -384,6 +374,7 @@ export default {
   transition: all 0.15s ease;
 }
 
+.btn-hud-copy-token:hover,
 .btn-hud-change-token:hover {
   background: rgba(56, 189, 248, 0.28);
   color: #e0f2fe;
@@ -432,24 +423,6 @@ export default {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.hud-avatar-circle {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: 2px solid #59858f;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #0d1117;
-}
-
-.hud-avatar-circle img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .hud-token-name {

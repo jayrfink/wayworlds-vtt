@@ -213,6 +213,36 @@ describe('Maps & Tokens API & Socket.io', () => {
       }));
     });
 
+    it('persists snap_to_grid per map and broadcasts updates', async () => {
+      const gmAgent = request.agent(app);
+      await gmAgent.post('/api/auth/register').send({ username: 'gm_user', password: 'password123' });
+      await gmAgent.post('/api/auth/login').send({ username: 'gm_user', password: 'password123' });
+
+      const mapA = await gmAgent.post('/api/maps').send({ name: 'Grid Map' });
+      expect(mapA.status).toBe(201);
+      expect(mapA.body.snap_to_grid).toBe(true);
+
+      const mapB = await gmAgent.post('/api/maps').send({ name: 'Free Map', snap_to_grid: false });
+      expect(mapB.status).toBe(201);
+      expect(mapB.body.snap_to_grid).toBe(false);
+
+      const emitSpy = vi.spyOn(io, 'emit');
+      const updateA = await gmAgent.put(`/api/maps/${mapA.body.id}`).send({ snap_to_grid: false });
+      expect(updateA.status).toBe(200);
+      expect(updateA.body.snap_to_grid).toBe(false);
+      expect(emitSpy).toHaveBeenCalledWith('map:updated', expect.objectContaining({
+        map: expect.objectContaining({ id: mapA.body.id, snap_to_grid: false }),
+      }));
+
+      // Verify other maps stay independent when toggling snap_to_grid back on for mapB
+      const updateB = await gmAgent.put(`/api/maps/${mapB.body.id}`).send({ snap_to_grid: true });
+      expect(updateB.status).toBe(200);
+      expect(updateB.body.snap_to_grid).toBe(true);
+
+      const fetchedA = await gmAgent.get(`/api/maps/${mapA.body.id}`);
+      expect(fetchedA.body.map.snap_to_grid).toBe(false);
+    });
+
     it('deletes map and emits map:deleted', async () => {
       const gmAgent = request.agent(app);
       await gmAgent.post('/api/auth/register').send({ username: 'gm_user', password: 'password123' });
@@ -268,6 +298,27 @@ describe('Maps & Tokens API & Socket.io', () => {
       }));
     });
 
+    it('creates token with default player ring color #52889c when linked to a character', async () => {
+      const charInsert = db.prepare(`
+        INSERT INTO character_sheets (user_id, name, race) VALUES (1, 'Kallie', 'Sathras')
+      `).run();
+
+      const charTokenRes = await agent.post('/api/tokens').send({
+        map_id: mapId,
+        character_id: charInsert.lastInsertRowid,
+        name: 'Kallie',
+      });
+      expect(charTokenRes.status).toBe(201);
+      expect(charTokenRes.body.color).toBe('#52889c');
+
+      const nonCharTokenRes = await agent.post('/api/tokens').send({
+        map_id: mapId,
+        name: 'Barrel',
+      });
+      expect(nonCharTokenRes.status).toBe(201);
+      expect(nonCharTokenRes.body.color).toBe('#666666');
+    });
+
     it('moves and updates token, emitting token:moved and token:updated', async () => {
       const createRes = await agent.post('/api/tokens').send({
         map_id: mapId,
@@ -297,6 +348,38 @@ describe('Maps & Tokens API & Socket.io', () => {
       }));
       expect(emitSpy).toHaveBeenCalledWith('token:updated', expect.objectContaining({
         token: expect.objectContaining({ id: tokenId, current_hp: 25, color: '#123456' }),
+      }));
+    });
+
+    it('accepts and persists fractional token coordinates when snapping is disabled', async () => {
+      const createRes = await agent.post('/api/tokens').send({
+        map_id: mapId,
+        name: 'Free Scout',
+        x: 3.456,
+        y: 2.75,
+      });
+      expect(createRes.status).toBe(201);
+      expect(createRes.body.x).toBe(3.46);
+      expect(createRes.body.y).toBe(2.75);
+
+      const tokenId = createRes.body.id;
+      const emitSpy = vi.spyOn(io, 'emit');
+
+      const updateRes = await agent.put(`/api/tokens/${tokenId}`).send({
+        x: 4.35,
+        y: 5.8,
+      });
+      expect(updateRes.status).toBe(200);
+      expect(updateRes.body.x).toBe(4.35);
+      expect(updateRes.body.y).toBe(5.8);
+
+      const fetchRes = await agent.get(`/api/tokens/${tokenId}`);
+      expect(fetchRes.status).toBe(200);
+      expect(fetchRes.body.x).toBe(4.35);
+      expect(fetchRes.body.y).toBe(5.8);
+
+      expect(emitSpy).toHaveBeenCalledWith('token:moved', expect.objectContaining({
+        token: expect.objectContaining({ id: tokenId, x: 4.35, y: 5.8 }),
       }));
     });
 
