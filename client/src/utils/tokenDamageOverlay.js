@@ -55,6 +55,24 @@ export function getTokenDamageOverlayState(token) {
   return null;
 }
 
+const ADVERSARY_X_PALETTE = {
+  main: 'rgba(74, 8, 22, 0.92)',
+  bristles: [
+    { tStart: 0.02, tEnd: 0.97, offset: -0.032, widthScale: 0.045, color: 'rgba(48, 4, 14, 0.78)' },
+    { tStart: 0.04, tEnd: 0.93, offset: 0.028, widthScale: 0.035, color: 'rgba(92, 12, 28, 0.65)' },
+    { tStart: 0.08, tEnd: 0.99, offset: 0.006, widthScale: 0.03, color: 'rgba(60, 6, 18, 0.60)' },
+  ],
+};
+
+const PLAYER_X_PALETTE = {
+  main: 'rgba(42, 45, 50, 0.94)',
+  bristles: [
+    { tStart: 0.02, tEnd: 0.97, offset: -0.032, widthScale: 0.045, color: 'rgba(24, 26, 30, 0.80)' },
+    { tStart: 0.04, tEnd: 0.93, offset: 0.028, widthScale: 0.035, color: 'rgba(68, 72, 78, 0.68)' },
+    { tStart: 0.08, tEnd: 0.99, offset: 0.006, widthScale: 0.03, color: 'rgba(34, 36, 40, 0.62)' },
+  ],
+};
+
 /**
  * Draws a tapered hand-brushed stroke with dry-brush bristle streaks along a subtle curve.
  *
@@ -65,8 +83,9 @@ export function getTokenDamageOverlayState(token) {
  * @param {number} y2
  * @param {number} radius
  * @param {number} curveOffset
+ * @param {{ main: string, bristles: Array }} [palette]
  */
-function drawPaintbrushedStroke(ctx, x1, y1, x2, y2, radius, curveOffset) {
+function drawPaintbrushedStroke(ctx, x1, y1, x2, y2, radius, curveOffset, palette = ADVERSARY_X_PALETTE) {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const len = Math.hypot(dx, dy);
@@ -113,17 +132,12 @@ function drawPaintbrushedStroke(ctx, x1, y1, x2, y2, radius, curveOffset) {
   if (typeof ctx.closePath === 'function') {
     ctx.closePath();
   }
-  ctx.fillStyle = 'rgba(74, 8, 22, 0.92)';
+  ctx.fillStyle = palette.main;
   ctx.fill();
 
   if (typeof ctx.stroke === 'function') {
-    const bristles = [
-      { tStart: 0.02, tEnd: 0.97, offset: -0.032, widthScale: 0.045, color: 'rgba(48, 4, 14, 0.78)' },
-      { tStart: 0.04, tEnd: 0.93, offset: 0.028, widthScale: 0.035, color: 'rgba(92, 12, 28, 0.65)' },
-      { tStart: 0.08, tEnd: 0.99, offset: 0.006, widthScale: 0.03, color: 'rgba(60, 6, 18, 0.60)' },
-    ];
     ctx.lineCap = 'round';
-    for (const bristle of bristles) {
+    for (const bristle of palette.bristles) {
       ctx.beginPath();
       const bSteps = 8;
       for (let i = 0; i <= bSteps; i++) {
@@ -145,14 +159,15 @@ function drawPaintbrushedStroke(ctx, x1, y1, x2, y2, radius, curveOffset) {
 }
 
 /**
- * Renders a dark maroon paintbrushed "X" strictly inside the token's inner border.
+ * Renders a dark maroon (adversary) or dark grey (player) paintbrushed "X" strictly inside the token's inner border.
  *
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} cx
  * @param {number} cy
  * @param {number} radius
+ * @param {{ main: string, bristles: Array }} [palette]
  */
-function drawDeadBrushX(ctx, cx, cy, radius) {
+function drawDeadBrushX(ctx, cx, cy, radius, palette = ADVERSARY_X_PALETTE) {
   if (typeof ctx.moveTo !== 'function' || typeof ctx.lineTo !== 'function') return;
 
   const innerClipRadius = Math.max(1, radius - 2);
@@ -168,7 +183,8 @@ function drawDeadBrushX(ctx, cx, cy, radius) {
     cx + radius * 0.49,
     cy + radius * 0.48,
     radius,
-    radius * 0.04
+    radius * 0.04,
+    palette
   );
   drawPaintbrushedStroke(
     ctx,
@@ -177,23 +193,27 @@ function drawDeadBrushX(ctx, cx, cy, radius) {
     cx - radius * 0.49,
     cy + radius * 0.46,
     radius,
-    -radius * 0.045
+    -radius * 0.045,
+    palette
   );
 
   ctx.restore();
 }
 
 /**
- * Renders the red damage/wound overlay inside the token's circular bounds.
+ * Renders the damage/wound red (or wine-red for player tokens) overlay inside the token's circular bounds.
  *
  * @param {CanvasRenderingContext2D} ctx
  * @param {'dead' | 'critical' | 'bloodied' | null} state
  * @param {number} cx
  * @param {number} cy
  * @param {number} radius
+ * @param {{ isPlayer?: boolean }} [options]
  */
-export function drawTokenDamageOverlay(ctx, state, cx, cy, radius) {
+export function drawTokenDamageOverlay(ctx, state, cx, cy, radius, options = {}) {
   if (!ctx || !state) return;
+
+  const isPlayer = Boolean(options?.isPlayer);
 
   ctx.save();
   ctx.beginPath();
@@ -203,23 +223,35 @@ export function drawTokenDamageOverlay(ctx, state, cx, cy, radius) {
   const bottomY = cy + radius;
 
   if (state === 'dead') {
-    ctx.fillStyle = 'rgba(230, 15, 15, 0.62)';
+    ctx.fillStyle = isPlayer ? 'rgba(138, 16, 48, 0.64)' : 'rgba(184, 16, 32, 0.63)';
     ctx.fill();
-    drawDeadBrushX(ctx, cx, cy, radius);
+    drawDeadBrushX(ctx, cx, cy, radius, isPlayer ? PLAYER_X_PALETTE : ADVERSARY_X_PALETTE);
   } else if (state === 'critical') {
     const endY = cy - radius * 0.65;
     const grad = ctx.createLinearGradient(cx, bottomY, cx, endY);
-    grad.addColorStop(0, 'rgba(255, 20, 20, 0.78)');
-    grad.addColorStop(0.7, 'rgba(255, 20, 20, 0.42)');
-    grad.addColorStop(1, 'rgba(255, 20, 20, 0)');
+    if (isPlayer) {
+      grad.addColorStop(0, 'rgba(152, 18, 52, 0.80)');
+      grad.addColorStop(0.7, 'rgba(152, 18, 52, 0.44)');
+      grad.addColorStop(1, 'rgba(152, 18, 52, 0)');
+    } else {
+      grad.addColorStop(0, 'rgba(204, 19, 36, 0.79)');
+      grad.addColorStop(0.7, 'rgba(204, 19, 36, 0.43)');
+      grad.addColorStop(1, 'rgba(204, 19, 36, 0)');
+    }
     ctx.fillStyle = grad;
     ctx.fill();
   } else if (state === 'bloodied') {
     const endY = cy - radius * 0.1;
     const grad = ctx.createLinearGradient(cx, bottomY, cx, endY);
-    grad.addColorStop(0, 'rgba(255, 25, 25, 0.68)');
-    grad.addColorStop(0.6, 'rgba(255, 25, 25, 0.30)');
-    grad.addColorStop(1, 'rgba(255, 25, 25, 0)');
+    if (isPlayer) {
+      grad.addColorStop(0, 'rgba(158, 22, 56, 0.70)');
+      grad.addColorStop(0.6, 'rgba(158, 22, 56, 0.32)');
+      grad.addColorStop(1, 'rgba(158, 22, 56, 0)');
+    } else {
+      grad.addColorStop(0, 'rgba(206, 24, 40, 0.69)');
+      grad.addColorStop(0.6, 'rgba(206, 24, 40, 0.31)');
+      grad.addColorStop(1, 'rgba(206, 24, 40, 0)');
+    }
     ctx.fillStyle = grad;
     ctx.fill();
   }

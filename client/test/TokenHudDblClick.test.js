@@ -38,14 +38,16 @@ describe('Token Popup HUD Applet Double-Click & Scrolling Behavior', () => {
   });
 
   it('AdversaryTokenHud.vue styles contain within canvas wrapper with flex scrolling to bottom', () => {
-    expect(adversaryHudContent).toContain('max-height: calc(100% - 32px);');
+    expect(adversaryHudContent).toContain('top: 68px;');
+    expect(adversaryHudContent).toContain('max-height: calc(100% - 84px);');
     expect(adversaryHudContent).toMatch(/\.hud-body\s*\{[\s\S]*?overflow-y:\s*auto;/);
     expect(adversaryHudContent).toMatch(/\.hud-body\s*\{[\s\S]*?min-height:\s*0;/);
     expect(adversaryHudContent).toMatch(/\.hud-body\s*\{[\s\S]*?padding:\s*14px\s+14px\s+32px\s+14px;/);
   });
 
   it('VehicleTokenHud.vue styles contain within canvas wrapper with flex scrolling to bottom', () => {
-    expect(vehicleHudContent).toContain('max-height: calc(100% - 32px);');
+    expect(vehicleHudContent).toContain('top: 68px;');
+    expect(vehicleHudContent).toContain('max-height: calc(100% - 84px);');
     expect(vehicleHudContent).toMatch(/\.hud-body\s*\{[\s\S]*?overflow-y:\s*auto;/);
     expect(vehicleHudContent).toMatch(/\.hud-body\s*\{[\s\S]*?min-height:\s*0;/);
     expect(vehicleHudContent).toMatch(/\.hud-body\s*\{[\s\S]*?padding:\s*12px\s+12px\s+32px\s+12px;/);

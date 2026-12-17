@@ -348,6 +348,186 @@ export function createAdversariesRouter(db, io, uploadDir = null) {
     }
   });
 
+  // PUT /api/adversaries/:id - Update adversary template stats/attacks/traits & sync map tokens
+  router.put('/:id', requireGM(db), (req, res) => {
+    try {
+      const templateId = req.params.id;
+      const existingRow = db.prepare('SELECT * FROM adversary_templates WHERE id = ?').get(templateId);
+      if (!existingRow) {
+        return res.status(404).json({ error: 'Adversary template not found' });
+      }
+
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      if (body.actions !== undefined && !Array.isArray(body.actions)) {
+        return res.status(400).json({ error: 'actions must be an array' });
+      }
+      if (body.traits !== undefined && !Array.isArray(body.traits)) {
+        return res.status(400).json({ error: 'traits must be an array' });
+      }
+      if (
+        body.system_data !== undefined &&
+        (typeof body.system_data !== 'object' || Array.isArray(body.system_data) || body.system_data === null)
+      ) {
+        return res.status(400).json({ error: 'system_data must be an object' });
+      }
+
+      const existing = formatAdversary(existingRow);
+
+      let nextName = existing.name;
+      if (body.name !== undefined) {
+        const trimmedName = String(body.name || '').trim();
+        if (!trimmedName) {
+          return res.status(400).json({ error: 'name cannot be empty' });
+        }
+        nextName = trimmedName;
+      }
+
+      let nextHpMax = existing.hp_max;
+      if (body.hp_max !== undefined) {
+        const parsedHp = Number(body.hp_max);
+        if (!Number.isFinite(parsedHp) || parsedHp <= 0) {
+          return res.status(400).json({ error: 'hp_max must be a positive number' });
+        }
+        nextHpMax = Math.max(1, Math.round(parsedHp));
+      }
+
+      const nextActions = body.actions !== undefined
+        ? body.actions.map((a) => ({
+            name: String(a?.name || '').trim() || 'Attack',
+            target_pct: Math.min(200, Math.max(1, Math.round(Number(a?.target_pct) || 50))),
+            damage: String(a?.damage || '').trim() || '1d10',
+            range: String(a?.range || '').trim(),
+            ess_cost:
+              a?.ess_cost !== undefined &&
+              a?.ess_cost !== null &&
+              a?.ess_cost !== '' &&
+              Number.isFinite(Number(a.ess_cost))
+                ? Math.max(0, Math.round(Number(a.ess_cost)))
+                : 0,
+            description: String(a?.description || '').trim(),
+          }))
+        : existing.actions;
+
+      const nextTraits = body.traits !== undefined
+        ? body.traits.map((t) => ({
+            name: String(t?.name || '').trim() || 'Trait',
+            description: String(t?.description || '').trim(),
+          }))
+        : existing.traits;
+
+      const merged = {
+        template_id: templateId,
+        name: nextName,
+        category: body.category ?? existing.category,
+        threat_tier: body.threat_tier !== undefined ? Number(body.threat_tier) : existing.threat_tier,
+        token_image_path: existing.token_image_path ?? '',
+        token_size: body.token_size !== undefined
+          ? Math.min(10, Math.max(1, Math.round(Number(body.token_size) || 1)))
+          : existing.token_size,
+        hp_max: nextHpMax,
+        defense_summary: body.defense_summary !== undefined
+          ? String(body.defense_summary).trim()
+          : existing.defense_summary,
+        movement: body.movement !== undefined
+          ? String(body.movement).trim()
+          : existing.movement,
+        initiative_mod: body.initiative_mod !== undefined
+          ? Math.round(Number(body.initiative_mod) || 0)
+          : existing.initiative_mod,
+        actions: nextActions,
+        traits: nextTraits,
+        system_data: {
+          ...(existing.system_data || {}),
+          ...(body.system_data || {}),
+        },
+      };
+
+      const validation = validateAdversaryTemplate(merged);
+      if (!validation.valid) {
+        return res.status(400).json({ error: 'Invalid template payload', details: validation.errors });
+      }
+
+      let updatedRow;
+      let affectedTokens = [];
+
+      const updateTx = db.transaction(() => {
+        db.prepare(`
+          UPDATE adversary_templates SET
+            name = ?, category = ?, threat_tier = ?, token_size = ?,
+            hp_max = ?, defense_summary = ?, movement = ?, initiative_mod = ?,
+            actions = ?, traits = ?, system_data = ?, updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+        `).run(
+          merged.name,
+          merged.category,
+          merged.threat_tier,
+          merged.token_size,
+          merged.hp_max,
+          merged.defense_summary,
+          merged.movement,
+          merged.initiative_mod,
+          JSON.stringify(merged.actions),
+          JSON.stringify(merged.traits),
+          JSON.stringify(merged.system_data),
+          templateId
+        );
+
+        if (merged.hp_max !== existing.hp_max) {
+          db.prepare(`
+            UPDATE tokens
+            SET max_hp = ?,
+                current_hp = CASE
+                  WHEN current_hp IS NULL THEN NULL
+                  WHEN current_hp >= ? THEN ?
+                  WHEN current_hp > ? THEN ?
+                  ELSE current_hp
+                END,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE template_id = ?
+          `).run(merged.hp_max, existing.hp_max, merged.hp_max, merged.hp_max, merged.hp_max, templateId);
+        }
+
+        if (merged.token_size !== existing.token_size) {
+          db.prepare('UPDATE tokens SET size = ?, updated_at = CURRENT_TIMESTAMP WHERE template_id = ?')
+            .run(merged.token_size, templateId);
+        }
+
+        if (merged.system_data?.ess_max !== undefined && Number.isFinite(Number(merged.system_data.ess_max))) {
+          const nextEssMax = Math.max(0, Math.round(Number(merged.system_data.ess_max)));
+          db.prepare(
+            'UPDATE tokens SET ess_current = ? WHERE template_id = ? AND ess_current IS NOT NULL AND ess_current > ?'
+          ).run(nextEssMax, templateId, nextEssMax);
+        }
+
+        updatedRow = db.prepare('SELECT * FROM adversary_templates WHERE id = ?').get(templateId);
+        affectedTokens = db.prepare('SELECT * FROM tokens WHERE template_id = ?').all(templateId);
+      });
+
+      updateTx();
+
+      const formattedTemplate = formatAdversary(updatedRow);
+      if (io) {
+        io.emit('adversary:saved', { template: formattedTemplate });
+        for (const tRow of affectedTokens) {
+          const tok = formatToken(tRow, db);
+          if (tRow.layer === 'gm') {
+            io.to('role:GameMaster').emit('token:updated', { token: tok });
+          } else {
+            io.emit('token:updated', { token: tok });
+          }
+        }
+      }
+
+      res.json({
+        template: formattedTemplate,
+        updatedTokensCount: affectedTokens.length,
+      });
+    } catch (err) {
+      console.error('Error updating adversary:', err);
+      res.status(500).json({ error: 'Failed to update adversary template' });
+    }
+  });
+
   // PATCH /api/adversaries/:id/token - Update template token image and sync active map tokens
   router.patch('/:id/token', requireGM(db), async (req, res) => {
     try {

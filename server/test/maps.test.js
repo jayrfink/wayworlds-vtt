@@ -1126,5 +1126,41 @@ describe('Maps & Tokens API & Socket.io', () => {
       expect(spawnRes.body.tokens[0].layer).toBe('gm');
       expect(spawnRes.body.tokens[1].layer).toBe('gm');
     });
+
+    it('seeds GM-created player tokens from character STA and hydrates legacy NULL HP/max_hp on map fetch', async () => {
+      const charRes = await agent.post('/api/characters').send({
+        name: 'Aeliana',
+        race: 'Dawn Elf',
+        sta: 55,
+        current_sta: 18,
+        max_ess: 70,
+        current_ess: 42,
+      });
+      expect(charRes.status).toBe(201);
+      const char = charRes.body;
+
+      const gmTokRes = await agent.post('/api/tokens').send({
+        map_id: mapId,
+        character_id: char.id,
+        name: 'Aeliana Token',
+      });
+      expect(gmTokRes.status).toBe(201);
+      expect(gmTokRes.body.max_hp).toBe(55);
+      expect(gmTokRes.body.current_hp).toBe(18);
+      expect(gmTokRes.body.ess_current).toBe(42);
+
+      // Legacy row with NULL current_hp and max_hp
+      const legacyInsert = db.prepare(`
+        INSERT INTO tokens (map_id, character_id, name, current_hp, max_hp, layer)
+        VALUES (?, ?, 'Aeliana Legacy', NULL, NULL, 'character')
+      `).run(mapId, char.id);
+
+      const mapRes = await agent.get(`/api/maps/${mapId}`);
+      expect(mapRes.status).toBe(200);
+      const legacyTok = mapRes.body.tokens.find((t) => t.id === legacyInsert.lastInsertRowid);
+      expect(legacyTok).toBeDefined();
+      expect(legacyTok.max_hp).toBe(55);
+      expect(legacyTok.current_hp).toBe(18);
+    });
   });
 });

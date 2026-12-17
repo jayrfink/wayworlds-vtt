@@ -430,7 +430,7 @@ describe('CharacterSheetsView - Equipment Catalog & Inventory Logic', () => {
     const mockEquipmentList = [
       { name: 'Longsword', category: 'Weapon', cost: 15, weight: 3, capabilities: 'Damage: 2d10' },
       { name: 'Dagger', category: 'Weapon', cost: 2, weight: 1, capabilities: 'Damage: 1d10, Finesse' },
-      { name: 'Chain Mail', category: 'Armor', cost: 75, weight: 35, capabilities: 'Halves non-magical damage' },
+      { name: 'Chain Mail', category: 'Armor', cost: 75, weight: 35, capabilities: 'Halves non-spell damage' },
       { name: 'Shield', category: 'Shield', cost: 10, weight: 6, capabilities: '-10% to incoming attacks' },
       { name: 'Herbalism Kit', category: 'Kit', cost: 25, weight: 3, capabilities: 'Heals 2d10 STA' },
       { name: 'Rope (50 ft)', category: 'Gear', cost: 1, weight: 10, capabilities: 'Braided hemp rope' },
@@ -2565,9 +2565,9 @@ describe('CharacterSheetsView - Equipment Catalog & Inventory Logic', () => {
         .toBe('Damage: 1d10 | Finesse, Light');
 
       // 4. Non-weapon item -> notes returned as-is
-      const armor = { name: 'Padded Armor', notes: '-2 any non-magical attack' };
+      const armor = { name: 'Padded Armor', notes: '-2 any non-spell damage' };
       expect(CharacterSheetsView.methods.getInventoryItemAttributes.call(vm, armor))
-        .toBe('-2 any non-magical attack');
+        .toBe('-2 any non-spell damage');
 
       // 5. Tooltip includes attributes with damage
       expect(CharacterSheetsView.methods.getInventoryItemTooltip.call(vm, longsword))
@@ -2612,6 +2612,77 @@ describe('CharacterSheetsView - Equipment Catalog & Inventory Logic', () => {
 
       // Non-weapon maintains its own notes
       expect(traits[2].text()).toBe('— 50 ft');
+    });
+  });
+
+  describe('GMPC Hidden Character Sheets Controls', () => {
+    it('identifies GM-owned sheets via isGmOwnedCharacter and toggles hidden state via API', async () => {
+      setActivePinia(createPinia());
+      const authStore = useAuthStore();
+      authStore.user = { id: 1, username: 'gm', role: 'GameMaster' };
+
+      const gmChar = { id: 10, name: 'Guide (GMPC)', race: 'Dawn Elf', user_id: 1, owner_role: 'GameMaster', hidden: false };
+      const playerChar = { id: 11, name: 'Hero PC', race: 'Mixlander', user_id: 2, owner_role: 'Player', hidden: false };
+
+      const origFetch = global.fetch;
+      global.fetch = vi.fn((url, opts) => {
+        if (url === '/api/characters/10' && opts?.method === 'PUT') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ ...gmChar, hidden: true }),
+          });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
+      });
+
+      const wrapper = mount(CharacterSheetsView, {
+        global: {
+          stubs: { ImageBrowserModal: true },
+        },
+      });
+
+      try {
+        await flushPromises();
+        wrapper.vm.loading = false;
+        wrapper.vm.registeredUsers = [
+          { id: 1, username: 'gm', role: 'GameMaster' },
+          { id: 2, username: 'alice', role: 'Player' },
+        ];
+        wrapper.vm.characters = [
+          wrapper.vm.normalizeCharacterData(gmChar),
+          wrapper.vm.normalizeCharacterData(playerChar),
+        ];
+        wrapper.vm.selectedChar = { ...wrapper.vm.characters[0] };
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.vm.isGmOwnedCharacter(wrapper.vm.characters[0])).toBe(true);
+        expect(wrapper.vm.isGmOwnedCharacter(wrapper.vm.characters[1])).toBe(false);
+
+        const sidebarVisBtns = wrapper.findAll('.btn-char-visibility');
+        expect(sidebarVisBtns.length).toBe(1);
+        expect(wrapper.find('.btn-sheet-visibility').exists()).toBe(true);
+
+        await wrapper.vm.toggleCharacterHidden(wrapper.vm.characters[0]);
+        await flushPromises();
+
+        expect(wrapper.vm.characters[0].hidden).toBe(true);
+        expect(wrapper.vm.selectedChar.hidden).toBe(true);
+        expect(wrapper.find('.char-hidden-badge').text()).toBe('HIDDEN');
+
+        // Player-owned selected sheet does NOT show hide toggle
+        wrapper.vm.selectedChar = { ...wrapper.vm.characters[1] };
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('.btn-sheet-visibility').exists()).toBe(false);
+
+        // Non-GM viewer never sees isGmOwnedCharacter === true
+        authStore.user = { id: 2, username: 'alice', role: 'Player' };
+        await wrapper.vm.$nextTick();
+        expect(wrapper.vm.isGmOwnedCharacter(wrapper.vm.characters[0])).toBe(false);
+        expect(wrapper.findAll('.btn-char-visibility').length).toBe(0);
+      } finally {
+        global.fetch = origFetch;
+        wrapper.unmount();
+      }
     });
   });
 });

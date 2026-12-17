@@ -36,6 +36,8 @@ function formatCharacterSheet(row) {
     ...row,
     user_id: Number(row.user_id),
     owner_username: row.owner_username || '',
+    owner_role: row.owner_role || 'Player',
+    hidden: Boolean(row.hidden),
     max_ess: row.max_ess !== undefined && row.max_ess !== null ? Number(row.max_ess) : 50,
     current_ess: row.current_ess !== undefined && row.current_ess !== null ? Number(row.current_ess) : 50,
     current_xp: row.current_xp !== undefined && row.current_xp !== null ? Number(row.current_xp) : 0,
@@ -56,10 +58,13 @@ export function createCharacterRouter(db, io) {
 
   router.get('/', (req, res) => {
     try {
+      const isGM = isGameMaster(db, req.session?.userId);
+      const whereClause = isGM ? '' : 'WHERE COALESCE(c.hidden, 0) = 0';
       const rows = db.prepare(`
-        SELECT c.*, u.username AS owner_username
+        SELECT c.*, u.username AS owner_username, u.role AS owner_role
         FROM character_sheets c
         LEFT JOIN users u ON c.user_id = u.id
+        ${whereClause}
         ORDER BY c.sort_order ASC, c.id ASC
       `).all();
       res.json(rows.map(formatCharacterSheet));
@@ -111,12 +116,12 @@ export function createCharacterRouter(db, io) {
   router.get('/:id', (req, res) => {
     try {
       const row = db.prepare(`
-        SELECT c.*, u.username AS owner_username
+        SELECT c.*, u.username AS owner_username, u.role AS owner_role
         FROM character_sheets c
         LEFT JOIN users u ON c.user_id = u.id
         WHERE c.id = ?
       `).get(req.params.id);
-      if (!row) {
+      if (!row || (row.hidden && !isGameMaster(db, req.session?.userId))) {
         return res.status(404).json({ error: 'Character sheet not found' });
       }
       res.json(formatCharacterSheet(row));
@@ -171,6 +176,18 @@ export function createCharacterRouter(db, io) {
         ownerId = targetUser.id;
       }
 
+      const ownerRow = db.prepare('SELECT id, role FROM users WHERE id = ?').get(ownerId);
+      const wantsHidden = Boolean(req.body.hidden);
+      if (wantsHidden) {
+        if (!isGM) {
+          return res.status(403).json({ error: 'Only GameMasters can hide character sheets' });
+        }
+        if (!ownerRow || ownerRow.role !== 'GameMaster') {
+          return res.status(400).json({ error: 'Only GM-owned character sheets can be hidden' });
+        }
+      }
+      const hiddenVal = (isGM && wantsHidden) ? 1 : 0;
+
       const characterName = name.trim();
       race = race.trim();
 
@@ -202,22 +219,22 @@ export function createCharacterRouter(db, io) {
         INSERT INTO character_sheets (
           user_id, name, race, psa, gender, height, weight,
           str, sta, current_sta, max_ess, current_ess, current_xp, dex, rs, int_stat, log_stat, per, ldr,
-          racial_abilities, skills, inventory, grimoire, color_theme, sheet_bg, notes, avatar_url, sort_order
+          racial_abilities, skills, inventory, grimoire, color_theme, sheet_bg, notes, avatar_url, sort_order, hidden
         ) VALUES (
           ?, ?, ?, ?, ?, ?, ?,
           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-          ?, ?, ?, ?, ?, ?, ?, ?, ?
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
         )
       `);
 
       const result = stmt.run(
         ownerId, characterName, race, characterPsa, gender, height, weight,
         strVal, staVal, curStaVal, maxEssVal, curEssVal, curXpVal, dexVal, rsVal, intVal, logVal, perVal, ldrVal,
-        racialAbilitiesStr, skillsStr, inventoryStr, grimoireStr, colorThemeStr, sheetBgStr, notes, req.body.avatar_url || '', nextSortOrder
+        racialAbilitiesStr, skillsStr, inventoryStr, grimoireStr, colorThemeStr, sheetBgStr, notes, req.body.avatar_url || '', nextSortOrder, hiddenVal
       );
 
       const created = db.prepare(`
-        SELECT c.*, u.username AS owner_username
+        SELECT c.*, u.username AS owner_username, u.role AS owner_role
         FROM character_sheets c
         LEFT JOIN users u ON c.user_id = u.id
         WHERE c.id = ?
@@ -225,7 +242,11 @@ export function createCharacterRouter(db, io) {
       const sheet = formatCharacterSheet(created);
 
       if (io) {
-        io.emit('sheet:created', { type: 'character', sheet });
+        if (sheet.hidden) {
+          io.to('role:GameMaster').emit('sheet:created', { type: 'character', sheet });
+        } else {
+          io.emit('sheet:created', { type: 'character', sheet });
+        }
       }
 
       res.status(201).json(sheet);
@@ -238,12 +259,12 @@ export function createCharacterRouter(db, io) {
   router.put('/:id', (req, res) => {
     try {
       const existing = db.prepare('SELECT * FROM character_sheets WHERE id = ?').get(req.params.id);
-      if (!existing) {
+      const isGM = isGameMaster(db, req.session.userId);
+      if (!existing || (existing.hidden && !isGM)) {
         return res.status(404).json({ error: 'Character sheet not found' });
       }
 
       const isOwner = existing.user_id === req.session.userId;
-      const isGM = isGameMaster(db, req.session.userId);
       if (!isOwner && !isGM) {
         return res.status(403).json({ error: 'Access denied' });
       }
@@ -255,6 +276,24 @@ export function createCharacterRouter(db, io) {
           return res.status(400).json({ error: 'Assigned user does not exist' });
         }
         ownerId = targetUser.id;
+      }
+
+      const ownerRow = db.prepare('SELECT id, role FROM users WHERE id = ?').get(ownerId);
+      let hiddenVal = 0;
+      if (!isGM) {
+        if (req.body.hidden) {
+          return res.status(403).json({ error: 'Only GameMasters can hide character sheets' });
+        }
+        hiddenVal = 0;
+      } else if (!ownerRow || ownerRow.role !== 'GameMaster') {
+        if (req.body.hidden === true && !existing.hidden) {
+          return res.status(400).json({ error: 'Only GM-owned character sheets can be hidden' });
+        }
+        hiddenVal = 0;
+      } else {
+        hiddenVal = req.body.hidden !== undefined
+          ? (req.body.hidden ? 1 : 0)
+          : (existing.hidden ? 1 : 0);
       }
 
       let race = req.body.race !== undefined ? req.body.race : existing.race;
@@ -328,7 +367,7 @@ export function createCharacterRouter(db, io) {
           user_id = ?, name = ?, race = ?, psa = ?, gender = ?, height = ?, weight = ?,
           str = ?, sta = ?, current_sta = ?, max_ess = ?, current_ess = ?, current_xp = ?, dex = ?, rs = ?,
           int_stat = ?, log_stat = ?, per = ?, ldr = ?,
-          racial_abilities = ?, skills = ?, inventory = ?, grimoire = ?, color_theme = ?, sheet_bg = ?, notes = ?, avatar_url = ?,
+          racial_abilities = ?, skills = ?, inventory = ?, grimoire = ?, color_theme = ?, sheet_bg = ?, notes = ?, avatar_url = ?, hidden = ?,
           updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `);
@@ -339,19 +378,32 @@ export function createCharacterRouter(db, io) {
         ownerId, name, race, characterPsa, gender, height, weight,
         strVal, staVal, curStaVal, maxEssVal, curEssVal, curXpVal, dexVal, rsVal,
         intVal, logVal, perVal, ldrVal,
-        racialAbilitiesStr, skillsStr, inventoryStr, grimoireStr, colorThemeStr, sheetBgStr, notes, avatarUrl,
+        racialAbilitiesStr, skillsStr, inventoryStr, grimoireStr, colorThemeStr, sheetBgStr, notes, avatarUrl, hiddenVal,
         req.params.id
       );
 
-      if (req.body.current_ess !== undefined) {
+      const staChanged = req.body.current_sta !== undefined || req.body.sta !== undefined;
+      const essChanged = req.body.current_ess !== undefined;
+
+      if (staChanged || essChanged) {
         const linkedTokens = db.prepare('SELECT id FROM tokens WHERE character_id = ?').all(existing.id);
         if (linkedTokens.length > 0) {
-          db.prepare('UPDATE tokens SET ess_current = ? WHERE character_id = ?').run(curEssVal, existing.id);
+          const setClauses = [];
+          const params = [];
+          if (staChanged) {
+            setClauses.push('current_hp = ?', 'max_hp = ?');
+            params.push(curStaVal, staVal);
+          }
+          if (essChanged) {
+            setClauses.push('ess_current = ?');
+            params.push(curEssVal);
+          }
+          db.prepare(`UPDATE tokens SET ${setClauses.join(', ')} WHERE character_id = ?`).run(...params, existing.id);
           if (io) {
             for (const t of linkedTokens) {
               const updatedRow = db.prepare('SELECT * FROM tokens WHERE id = ?').get(t.id);
               if (updatedRow) {
-                const formatted = formatToken(updatedRow);
+                const formatted = formatToken(updatedRow, db);
                 if (formatted.layer === 'gm') {
                   io.to('role:GameMaster').emit('token:updated', { token: formatted });
                 } else {
@@ -364,7 +416,7 @@ export function createCharacterRouter(db, io) {
       }
 
       const updated = db.prepare(`
-        SELECT c.*, u.username AS owner_username
+        SELECT c.*, u.username AS owner_username, u.role AS owner_role
         FROM character_sheets c
         LEFT JOIN users u ON c.user_id = u.id
         WHERE c.id = ?
@@ -372,7 +424,19 @@ export function createCharacterRouter(db, io) {
       const sheet = formatCharacterSheet(updated);
 
       if (io) {
-        io.emit('sheet:updated', { type: 'character', sheet });
+        const wasHidden = Boolean(existing.hidden);
+        const isNowHidden = Boolean(sheet.hidden);
+        if (isNowHidden && !wasHidden) {
+          io.to('role:GameMaster').emit('sheet:updated', { type: 'character', sheet });
+          io.except('role:GameMaster').emit('sheet:deleted', { type: 'character', id: sheet.id });
+        } else if (!isNowHidden && wasHidden) {
+          io.to('role:GameMaster').emit('sheet:updated', { type: 'character', sheet });
+          io.except('role:GameMaster').emit('sheet:created', { type: 'character', sheet });
+        } else if (isNowHidden) {
+          io.to('role:GameMaster').emit('sheet:updated', { type: 'character', sheet });
+        } else {
+          io.emit('sheet:updated', { type: 'character', sheet });
+        }
       }
 
       res.json(sheet);
@@ -385,12 +449,12 @@ export function createCharacterRouter(db, io) {
   router.delete('/:id', (req, res) => {
     try {
       const existing = db.prepare('SELECT * FROM character_sheets WHERE id = ?').get(req.params.id);
-      if (!existing) {
+      const isGM = isGameMaster(db, req.session.userId);
+      if (!existing || (existing.hidden && !isGM)) {
         return res.status(404).json({ error: 'Character sheet not found' });
       }
 
       const isOwner = existing.user_id === req.session.userId;
-      const isGM = isGameMaster(db, req.session.userId);
       if (!isOwner && !isGM) {
         return res.status(403).json({ error: 'Access denied' });
       }
@@ -405,7 +469,12 @@ export function createCharacterRouter(db, io) {
       deleteCharacterTx(req.params.id);
 
       if (io) {
-        io.emit('sheet:deleted', { type: 'character', id: Number(req.params.id) });
+        const delPayload = { type: 'character', id: Number(req.params.id) };
+        if (existing.hidden) {
+          io.to('role:GameMaster').emit('sheet:deleted', delPayload);
+        } else {
+          io.emit('sheet:deleted', delPayload);
+        }
       }
 
       res.json({ ok: true });

@@ -93,87 +93,87 @@
     "category": "Armor",
     "weight_lbs": 8,
     "armor_dr": 2,
-    "properties": "-2 any non-magical attack"
+    "properties": "-2 any non-spell damage"
   },
   {
     "name": "Leather Armor",
     "category": "Armor",
     "weight_lbs": 10,
-    "armor_dr": "quarter_nonmagical",
-    "properties": "Reduces non-magical damage by 1/4"
+    "armor_dr": "quarter_nonspell",
+    "properties": "Reduces non-spell damage by 1/4"
   },
   {
     "name": "Hide Armor",
     "category": "Armor",
     "weight_lbs": 15,
     "armor_dr": 4,
-    "properties": "-4 any non magical attack"
+    "properties": "-4 any non-spell damage"
   },
   {
     "name": "Studded Leather Armor",
     "category": "Armor",
     "weight_lbs": 13,
-    "armor_dr": "quarter_nonmagical_plus_2",
-    "properties": "Reduces non-magical damage by 1/4 and 2 pts"
+    "armor_dr": "quarter_nonspell_plus_2",
+    "properties": "Reduces non-spell damage by 1/4 and 2 pts"
   },
   {
     "name": "Chain Mail",
     "category": "Armor",
     "weight_lbs": 35,
-    "armor_dr": "half_nonmagical",
-    "properties": "Halves any non magical damage"
+    "armor_dr": "half_nonspell",
+    "properties": "Halves any non-spell damage"
   },
   {
     "name": "Chainmail",
     "category": "Armor",
     "weight_lbs": 35,
-    "armor_dr": "half_nonmagical",
-    "properties": "Halves any non magical damage"
+    "armor_dr": "half_nonspell",
+    "properties": "Halves any non-spell damage"
   },
   {
     "name": "Breastplate",
     "category": "Armor",
     "weight_lbs": 20,
-    "armor_dr": "half_nonmagical",
-    "properties": "Halves any non magical damage"
+    "armor_dr": "half_nonspell",
+    "properties": "Halves any non-spell damage"
   },
   {
     "name": "Scale Mail",
     "category": "Armor",
     "weight_lbs": 30,
-    "armor_dr": "half_nonmagical",
-    "properties": "Halves any non magical damage"
+    "armor_dr": "half_nonspell",
+    "properties": "Halves any non-spell damage"
   },
   {
     "name": "Banded Mail",
     "category": "Armor",
     "weight_lbs": 35,
-    "armor_dr": "half_nonmagical",
-    "properties": "Halves any non magical damage"
+    "armor_dr": "half_nonspell",
+    "properties": "Halves any non-spell damage"
   },
   {
     "name": "Full Plate",
     "category": "Armor",
     "weight_lbs": 50,
-    "armor_dr": "half_all",
+    "armor_dr": "half_nonspell",
     "attacker_pct_penalty": -10,
-    "properties": "Halves any damage and -10% to attackers roll of any non magical attack"
+    "properties": "Halves any non-spell damage and -10% to attacker's roll on any non-spell attack"
   },
   {
     "name": "Full Plate Armor",
     "category": "Armor",
     "weight_lbs": 50,
-    "armor_dr": "half_all",
+    "armor_dr": "half_nonspell",
     "attacker_pct_penalty": -10,
-    "properties": "Halves any damage and -10% to attackers roll of any non magical attack"
+    "properties": "Halves any non-spell damage and -10% to attacker's roll on any non-spell attack"
   },
   {
     "name": "Mythril Armor",
     "category": "Armor",
     "weight_lbs": 25,
-    "armor_dr": "half_all",
+    "armor_dr": "half_nonspell",
     "attacker_pct_penalty": -10,
-    "properties": "Halves any damage and -10% to attackers roll of any non magical attack"
+    "properties": "Halves any non-spell damage and -10% to attacker's roll on any non-spell attack"
   },
   {
     "name": "Shield",

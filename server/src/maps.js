@@ -89,6 +89,22 @@ export function formatToken(row, db = null) {
     vehicle_data: safeJsonParse(row.vehicle_data, null),
   };
 
+  if (db && row.character_id && (token.current_hp === null || token.current_hp === undefined || token.max_hp === null || token.max_hp === undefined)) {
+    try {
+      const cRow = db.prepare('SELECT sta, current_sta FROM character_sheets WHERE id = ?').get(row.character_id);
+      if (cRow) {
+        if (token.max_hp === null || token.max_hp === undefined) {
+          token.max_hp = Number.isFinite(Number(cRow.sta)) ? Number(cRow.sta) : null;
+        }
+        if (token.current_hp === null || token.current_hp === undefined) {
+          token.current_hp = Number.isFinite(Number(cRow.current_sta)) ? Number(cRow.current_sta) : token.max_hp;
+        }
+      }
+    } catch {
+      // Table might not exist or error
+    }
+  }
+
   if (db && row.template_id) {
     try {
       const tRow = db.prepare('SELECT * FROM adversary_templates WHERE id = ?').get(row.template_id);
@@ -527,7 +543,9 @@ export function createTokenRouter(db, io) {
       let cleanMaxHp = max_hp !== null && max_hp !== undefined && Number.isFinite(Number(max_hp))
         ? Math.round(Number(max_hp))
         : null;
-      let cleanEss = Number.isFinite(Number(ess_current)) ? Math.round(Number(ess_current)) : null;
+      let cleanEss = ess_current !== null && ess_current !== undefined && ess_current !== '' && Number.isFinite(Number(ess_current))
+        ? Math.round(Number(ess_current))
+        : null;
 
       // SEC-05: Non-GM token stat manipulation & integrity check
       if (!isGM) {
@@ -542,6 +560,19 @@ export function createTokenRouter(db, io) {
           const sourceEss = Number.isFinite(Number(char.current_ess)) ? Number(char.current_ess) : maxEss;
           const targetEss = cleanEss !== null ? cleanEss : sourceEss;
           cleanEss = Math.min(maxEss, Math.max(0, targetEss));
+        }
+      } else if (character_id && (cleanMaxHp === null || cleanCurrentHp === null || cleanEss === null)) {
+        const char = db.prepare('SELECT sta, current_sta, max_ess, current_ess FROM character_sheets WHERE id = ?').get(character_id);
+        if (char) {
+          const charMaxHp = Number.isFinite(Number(char.sta)) ? Number(char.sta) : 50;
+          if (cleanMaxHp === null) cleanMaxHp = charMaxHp;
+          if (cleanCurrentHp === null) {
+            cleanCurrentHp = Number.isFinite(Number(char.current_sta)) ? Number(char.current_sta) : charMaxHp;
+          }
+          if (cleanEss === null) {
+            const charMaxEss = Number.isFinite(Number(char.max_ess)) ? Number(char.max_ess) : 50;
+            cleanEss = Number.isFinite(Number(char.current_ess)) ? Number(char.current_ess) : charMaxEss;
+          }
         }
       }
 

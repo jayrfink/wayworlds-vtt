@@ -45,16 +45,29 @@
             <div class="form-group">
               <div class="template-select-header">
                 <label>Select Blueprint / Template</label>
-                <button
-                  v-if="currentSelectedTemplate"
-                  type="button"
-                  class="btn-delete-template"
-                  title="Delete selected template"
-                  :disabled="isUpdatingToken || isGeneratingArt || isSpawning"
-                  @click="deleteSelectedTemplate"
-                >
-                  🗑️ Delete Template
-                </button>
+                <div class="template-header-actions">
+                  <button
+                    v-if="currentSelectedTemplate"
+                    type="button"
+                    class="btn-edit-template"
+                    :class="{ active: isEditingTemplate }"
+                    title="Edit attacks, damage, traits & stats"
+                    :disabled="isUpdatingToken || isGeneratingArt || isSpawning || isSavingTemplate"
+                    @click="toggleEditTemplate"
+                  >
+                    {{ isEditingTemplate ? '✕ Editing' : '✏️ Edit Stats' }}
+                  </button>
+                  <button
+                    v-if="currentSelectedTemplate"
+                    type="button"
+                    class="btn-delete-template"
+                    title="Delete selected template"
+                    :disabled="isUpdatingToken || isGeneratingArt || isSpawning || isSavingTemplate"
+                    @click="deleteSelectedTemplate"
+                  >
+                    🗑️ Delete Template
+                  </button>
+                </div>
               </div>
               <select v-model="selectedTemplateId" class="template-select">
                 <option v-for="tpl in templates" :key="tpl.template_id" :value="tpl.template_id">
@@ -180,34 +193,46 @@
                 </label>
               </div>
 
-              <div class="preview-stats-grid">
-                <div class="p-stat">
-                  <span class="p-label">STA (HP)</span>
-                  <span class="p-val">{{ currentSelectedTemplate.hp_max }}</span>
-                </div>
-                <div class="p-stat">
-                  <span class="p-label">Initiative</span>
-                  <span class="p-val">+{{ currentSelectedTemplate.initiative_mod || 0 }}</span>
-                </div>
-                <div class="p-stat">
-                  <span class="p-label">Movement</span>
-                  <span class="p-val">{{ currentSelectedTemplate.movement || '12 m/s' }}</span>
-                </div>
-                <div class="p-stat">
-                  <span class="p-label">Defenses</span>
-                  <span class="p-val">{{ currentSelectedTemplate.defense_summary || 'None' }}</span>
-                </div>
+              <div v-if="isEditingTemplate" class="template-inline-editor">
+                <AdversaryTemplateEditor
+                  :template="currentSelectedTemplate"
+                  :saving="isSavingTemplate"
+                  :error="editTemplateError"
+                  @save="saveExistingTemplateEdits"
+                  @cancel="isEditingTemplate = false"
+                />
               </div>
 
-              <!-- Action List Preview -->
-              <div v-if="currentSelectedTemplate.actions?.length" class="preview-actions">
-                <label>Combat Actions:</label>
-                <div v-for="(act, idx) in currentSelectedTemplate.actions" :key="idx" class="preview-action-row">
-                  <span class="act-name">{{ act.name }}</span>
-                  <span class="act-pct">{{ act.target_pct }}% to hit</span>
-                  <span class="act-dmg">{{ act.damage }}</span>
+              <template v-else>
+                <div class="preview-stats-grid">
+                  <div class="p-stat">
+                    <span class="p-label">STA (HP)</span>
+                    <span class="p-val">{{ currentSelectedTemplate.hp_max }}</span>
+                  </div>
+                  <div class="p-stat">
+                    <span class="p-label">Initiative</span>
+                    <span class="p-val">+{{ currentSelectedTemplate.initiative_mod || 0 }}</span>
+                  </div>
+                  <div class="p-stat">
+                    <span class="p-label">Movement</span>
+                    <span class="p-val">{{ currentSelectedTemplate.movement || '12 m/s' }}</span>
+                  </div>
+                  <div class="p-stat">
+                    <span class="p-label">Defenses</span>
+                    <span class="p-val">{{ currentSelectedTemplate.defense_summary || 'None' }}</span>
+                  </div>
                 </div>
-              </div>
+
+                <!-- Action List Preview -->
+                <div v-if="currentSelectedTemplate.actions?.length" class="preview-actions">
+                  <label>Combat Actions:</label>
+                  <div v-for="(act, idx) in currentSelectedTemplate.actions" :key="idx" class="preview-action-row">
+                    <span class="act-name">{{ act.name }}</span>
+                    <span class="act-pct">{{ act.target_pct }}% to hit</span>
+                    <span class="act-dmg">{{ act.damage }}</span>
+                  </div>
+                </div>
+              </template>
             </div>
           </div>
         </div>
@@ -513,9 +538,13 @@
 
 <script>
 import { socket } from '../services/socket.js';
+import AdversaryTemplateEditor from './AdversaryTemplateEditor.vue';
 
 export default {
   name: 'StockAdversaryModal',
+  components: {
+    AdversaryTemplateEditor,
+  },
   props: {
     modelValue: {
       type: Boolean,
@@ -546,6 +575,9 @@ export default {
       isSpawning: false,
       isGeneratingArt: false,
       isUpdatingToken: false,
+      isEditingTemplate: false,
+      isSavingTemplate: false,
+      editTemplateError: '',
       existingTokenImageError: false,
       cooldownSeconds: 0,
       artCooldownTimer: null,
@@ -595,11 +627,18 @@ export default {
     modelValue(val) {
       if (val) {
         this.errorMessage = null;
+        this.isEditingTemplate = false;
+        this.editTemplateError = '';
         this.fetchTemplates();
         this.fetchUploadFolders();
+      } else {
+        this.isEditingTemplate = false;
+        this.editTemplateError = '';
       }
     },
     selectedTemplateId() {
+      this.isEditingTemplate = false;
+      this.editTemplateError = '';
       this.existingTokenImageError = false;
       this.tokenSavedMessage = '';
       this.existingTokenUrlInput = this.currentSelectedTemplate?.token_image_path || '';
@@ -620,6 +659,40 @@ export default {
   methods: {
     close() {
       this.$emit('update:modelValue', false);
+    },
+    toggleEditTemplate() {
+      this.editTemplateError = '';
+      this.isEditingTemplate = !this.isEditingTemplate;
+    },
+    async saveExistingTemplateEdits(payload) {
+      const tplId = this.currentSelectedTemplate?.template_id;
+      if (!tplId || this.isSavingTemplate) return;
+      this.isSavingTemplate = true;
+      this.editTemplateError = '';
+      try {
+        const res = await fetch(`/api/adversaries/${encodeURIComponent(tplId)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          this.editTemplateError =
+            (Array.isArray(data.details) && data.details.join(', ')) ||
+            data.error ||
+            `Failed to update adversary (${res.status})`;
+          return;
+        }
+        const updatedTemplate = data.template || data;
+        this.handleAdversarySaved({ template: updatedTemplate });
+        this.isEditingTemplate = false;
+        this.tokenSavedMessage = 'Stats updated!';
+      } catch (err) {
+        this.editTemplateError = err.message || 'Failed to update adversary stats';
+      } finally {
+        this.isSavingTemplate = false;
+      }
     },
     getTierColor(tier) {
       const map = {
@@ -1383,6 +1456,41 @@ export default {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
+}
+
+.template-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-edit-template {
+  background-color: rgba(56, 189, 248, 0.15);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #38bdf8;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-edit-template:hover:not(:disabled),
+.btn-edit-template.active {
+  background-color: rgba(56, 189, 248, 0.3);
+  color: #e0f2fe;
+}
+
+.btn-edit-template:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.template-inline-editor {
+  border-top: 1px solid #30363d;
+  padding-top: 10px;
 }
 
 .btn-delete-template {

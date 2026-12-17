@@ -435,6 +435,7 @@
           @update:token="onAdversaryTokenUpdate"
           @change-token="openHudTokenImageBrowser"
           @copy-token="copyAdversaryTokens([$event])"
+          @template-saved="onAdversaryTemplateSaved"
           @roll-attack="onAdversaryRollAttack"
           @roll-damage="onAdversaryRollDamage"
         />
@@ -2591,6 +2592,27 @@ async function onAdversaryTokenUpdate(updatedToken) {
   }
 }
 
+function onAdversaryTemplateSaved(updatedTemplate) {
+  if (!updatedTemplate) return;
+  const tplId = updatedTemplate.template_id || updatedTemplate.id;
+  if (!tplId) return;
+
+  let changed = false;
+  const nextTokens = tokens.value.map((t) => {
+    const tokenTplId = t.template_id || t.template?.template_id;
+    if (tokenTplId !== tplId) return t;
+    changed = true;
+    return {
+      ...t,
+      max_hp: updatedTemplate.hp_max ?? t.max_hp,
+      template: { ...updatedTemplate },
+    };
+  });
+  if (changed) {
+    tokens.value = nextTokens;
+  }
+}
+
 async function onAdversaryRollAttack({ action, token }) {
   playDiceSound({ isRemote: false });
   const diceBox = await getReadyDiceBox();
@@ -2894,6 +2916,7 @@ let onSocketTokenCreated = null;
 let onSocketTokenMoved = null;
 let onSocketTokenUpdated = null;
 let onSocketTokenDeleted = null;
+let onSocketAdversarySaved = null;
 let onSocketRollCreated = null;
 let onSocketRollUpdated = null;
 let onSocketRollCleared = null;
@@ -3083,6 +3106,12 @@ function setupSocketListeners() {
     }
   });
 
+  socket.on('adversary:saved', onSocketAdversarySaved = ({ template }) => {
+    if (template) {
+      onAdversaryTemplateSaved(template);
+    }
+  });
+
   socket.on('ping:updated', onSocketPingUpdated = ({ mapId, ping }) => {
     if (activeMap.value && String(mapId) === String(activeMap.value.id) && ping?.userId) {
       activePings.value = {
@@ -3231,6 +3260,7 @@ function cleanupSocketListeners() {
   if (onSocketTokenMoved) socket.off('token:moved', onSocketTokenMoved);
   if (onSocketTokenUpdated) socket.off('token:updated', onSocketTokenUpdated);
   if (onSocketTokenDeleted) socket.off('token:deleted', onSocketTokenDeleted);
+  if (onSocketAdversarySaved) socket.off('adversary:saved', onSocketAdversarySaved);
   if (onSocketRollCreated) socket.off('roll:created', onSocketRollCreated);
   if (onSocketRollUpdated) socket.off('roll:updated', onSocketRollUpdated);
   if (onSocketRollCleared) socket.off('roll:cleared', onSocketRollCleared);

@@ -145,7 +145,7 @@ describe('Token Damage & Wounded Red Overlay', () => {
       expect(ctx.save).toHaveBeenCalled();
       expect(ctx.arc).toHaveBeenCalledWith(cx, cy, radius, 0, Math.PI * 2);
       expect(ctx.arc).toHaveBeenCalledWith(cx, cy, radius - 2, 0, Math.PI * 2);
-      expect(ctx.fillStyles[0]).toBe('rgba(230, 15, 15, 0.62)');
+      expect(ctx.fillStyles[0]).toBe('rgba(184, 16, 32, 0.63)');
       expect(ctx.fillStyles).toContain('rgba(74, 8, 22, 0.92)');
       expect(ctx.stroke).toHaveBeenCalled();
       expect(ctx.points.length).toBeGreaterThan(0);
@@ -162,7 +162,7 @@ describe('Token Damage & Wounded Red Overlay', () => {
       // bottomY = 120, endY = 100 - 20 * 0.10 = 98
       expect(ctx.createLinearGradient).toHaveBeenCalledWith(100, 120, 100, 98);
       expect(ctx.stops[0].offset).toBe(0);
-      expect(ctx.stops[ctx.stops.length - 1]).toEqual({ offset: 1, color: 'rgba(255, 25, 25, 0)' });
+      expect(ctx.stops[ctx.stops.length - 1]).toEqual({ offset: 1, color: 'rgba(206, 24, 40, 0)' });
       expect(ctx.fill).toHaveBeenCalled();
       expect(ctx.stroke).not.toHaveBeenCalled();
     });
@@ -174,9 +174,43 @@ describe('Token Damage & Wounded Red Overlay', () => {
       // bottomY = 120, endY = 100 - 20 * 0.65 = 87
       expect(ctx.createLinearGradient).toHaveBeenCalledWith(100, 120, 100, 87);
       expect(ctx.stops[0].offset).toBe(0);
-      expect(ctx.stops[ctx.stops.length - 1]).toEqual({ offset: 1, color: 'rgba(255, 20, 20, 0)' });
+      expect(ctx.stops[ctx.stops.length - 1]).toEqual({ offset: 1, color: 'rgba(204, 19, 36, 0)' });
       expect(ctx.fill).toHaveBeenCalled();
       expect(ctx.stroke).not.toHaveBeenCalled();
+    });
+
+    it('uses wine-red linear gradients for player tokens when bloodied or critical', () => {
+      const bloodiedCtx = createMockCtx();
+      drawTokenDamageOverlay(bloodiedCtx, 'bloodied', 100, 100, 20, { isPlayer: true });
+      expect(bloodiedCtx.createLinearGradient).toHaveBeenCalledWith(100, 120, 100, 98);
+      expect(bloodiedCtx.stops[0]).toEqual({ offset: 0, color: 'rgba(158, 22, 56, 0.70)' });
+      expect(bloodiedCtx.stops[bloodiedCtx.stops.length - 1]).toEqual({ offset: 1, color: 'rgba(158, 22, 56, 0)' });
+      expect(bloodiedCtx.stroke).not.toHaveBeenCalled();
+
+      const criticalCtx = createMockCtx();
+      drawTokenDamageOverlay(criticalCtx, 'critical', 100, 100, 20, { isPlayer: true });
+      expect(criticalCtx.createLinearGradient).toHaveBeenCalledWith(100, 120, 100, 87);
+      expect(criticalCtx.stops[0]).toEqual({ offset: 0, color: 'rgba(152, 18, 52, 0.80)' });
+      expect(criticalCtx.stops[criticalCtx.stops.length - 1]).toEqual({ offset: 1, color: 'rgba(152, 18, 52, 0)' });
+      expect(criticalCtx.stroke).not.toHaveBeenCalled();
+    });
+
+    it('draws wine-red circle and dark grey paintbrushed X inside border for player token at 0 STA', () => {
+      const ctx = createMockCtx();
+      const cx = 100;
+      const cy = 100;
+      const radius = 20;
+      drawTokenDamageOverlay(ctx, 'dead', cx, cy, radius, { isPlayer: true });
+
+      expect(ctx.arc).toHaveBeenCalledWith(cx, cy, radius, 0, Math.PI * 2);
+      expect(ctx.arc).toHaveBeenCalledWith(cx, cy, radius - 2, 0, Math.PI * 2);
+      expect(ctx.fillStyles[0]).toBe('rgba(138, 16, 48, 0.64)');
+      expect(ctx.fillStyles).toContain('rgba(42, 45, 50, 0.94)');
+      expect(ctx.stroke).toHaveBeenCalled();
+      expect(ctx.points.length).toBeGreaterThan(0);
+      for (const pt of ctx.points) {
+        expect(Math.hypot(pt.x - cx, pt.y - cy)).toBeLessThan(radius - 2);
+      }
     });
   });
 });

@@ -60,7 +60,8 @@
             :class="{
               active: selectedChar && selectedChar.id === char.id,
               dragging: draggedCharIndex === index,
-              'drag-over': dragOverCharIndex === index && draggedCharIndex !== index
+              'drag-over': dragOverCharIndex === index && draggedCharIndex !== index,
+              'char-row-hidden': Boolean(char.hidden)
             }"
             :draggable="canReorder(char)"
             @dragstart="onDragStart($event, index)"
@@ -77,10 +78,21 @@
               @click.stop
             >⋮⋮</span>
             <div class="char-item-info">
-              <span class="char-name">{{ char.name || 'Unnamed' }}</span>
+              <div class="char-name-row">
+                <span class="char-name">{{ char.name || 'Unnamed' }}</span>
+                <span v-if="char.hidden" class="char-hidden-badge">HIDDEN</span>
+              </div>
               <span class="char-sub">{{ char.race || 'Unknown Species' }} • Tier {{ getCharTier(char) }} • STA {{ char.current_stamina }}/{{ char.max_stamina }}</span>
             </div>
             <div class="char-item-actions">
+              <button
+                v-if="isGmOwnedCharacter(char)"
+                type="button"
+                class="btn-char-visibility"
+                :class="{ 'is-hidden': char.hidden }"
+                :title="char.hidden ? 'Hidden from players (click to reveal)' : 'Visible to players (click to hide GMPC sheet)'"
+                @click.stop="toggleCharacterHidden(char)"
+              >{{ char.hidden ? '🙈' : '👁️' }}</button>
               <div v-if="canReorder(char)" class="reorder-actions">
                 <button
                   type="button"
@@ -318,6 +330,17 @@
                   <span class="badge-player" title="Assigned Player">
                     👤 {{ selectedChar.owner_username }}
                   </span>
+                </div>
+                <div v-if="isGmOwnedCharacter(selectedChar)" class="char-visibility-wrap">
+                  <button
+                    type="button"
+                    class="btn-color-scheme btn-char-color-scheme btn-sheet-visibility"
+                    :class="{ 'is-hidden': selectedChar.hidden }"
+                    :title="selectedChar.hidden ? 'Hidden from players (click to reveal)' : 'Visible to players (click to hide GMPC sheet)'"
+                    @click="toggleCharacterHidden(selectedChar)"
+                  >
+                    {{ selectedChar.hidden ? 'Hidden' : 'Visible' }}
+                  </button>
                 </div>
                 <div class="char-theme-wrap">
                   <button
@@ -1205,6 +1228,12 @@
               </option>
             </select>
           </div>
+          <div v-if="isGm && isNewCharGmOwned" class="form-group char-hidden-create-group">
+            <label class="char-hidden-checkbox-label">
+              <input type="checkbox" v-model="newCharForm.hidden" class="char-hidden-checkbox" />
+              <span>🙈 Start Hidden from Players (GMPC)</span>
+            </label>
+          </div>
           <div class="modal-actions">
             <button type="button" class="btn-modal-cancel" @click="showCreateModal = false">Cancel</button>
             <button type="submit" class="btn-modal-create" :disabled="creating">Create Character</button>
@@ -1454,11 +1483,11 @@
             <div class="form-group">
               <label>Armor DR / Mitigation</label>
               <select v-model="forgeForm.armor_dr_bonus" class="char-create-select">
-                <option value="Light Armor (-2 DR per die)">Light Armor (-2 DR per die)</option>
-                <option value="Reinforced Light Armor (-3 DR per die)">Reinforced Light Armor (-3 DR per die)</option>
-                <option value="Medium Armor (Halves Slashing; -2 DR/die)">Medium Armor (Halves Slashing; -2 DR/die)</option>
-                <option value="Heavy Armor (Halves All Physical Damage)">Heavy Armor (Halves All Physical Damage)</option>
-                <option value="Apex Fitted Heavy Armor (Halves Physical, No Penalty)">Apex Fitted Heavy Armor (Halves Physical, No Penalty)</option>
+                <option value="Light Armor (Reduces non-spell damage by 1/4)">Light Armor (Reduces non-spell damage by 1/4)</option>
+                <option value="Reinforced Light Armor (Reduces non-spell damage by 1/4 and 2 pts)">Reinforced Light Armor (Reduces non-spell damage by 1/4 and 2 pts)</option>
+                <option value="Medium Armor (Halves non-spell damage)">Medium Armor (Halves non-spell damage)</option>
+                <option value="Heavy Armor (Halves non-spell damage & -10% attacker roll)">Heavy Armor (Halves non-spell damage & -10% attacker roll)</option>
+                <option value="Apex Fitted Heavy Armor (Halves non-spell damage, No Penalty)">Apex Fitted Heavy Armor (Halves non-spell damage, No Penalty)</option>
               </select>
             </div>
             <div class="form-group">
@@ -1826,6 +1855,7 @@ export default {
         sheet_bg: '',
         avatar_url: '',
         user_id: null,
+        hidden: false,
         str: 50,
         sta: 45,
         dex: 50,
@@ -1864,7 +1894,7 @@ export default {
         damage_dice: '2d10',
         attack_pct_bonus: 0,
         attacker_pct_penalty: -5,
-        armor_dr_bonus: 'Light Armor (-2 DR per die)',
+        armor_dr_bonus: 'Light Armor (Reduces non-spell damage by 1/4)',
         weight_lbs: 3,
         bound_power: '',
       },
@@ -1926,6 +1956,21 @@ export default {
       try {
         const authStore = useAuthStore();
         return authStore.user?.role === 'GameMaster';
+      } catch {
+        return false;
+      }
+    },
+    isNewCharGmOwned() {
+      if (!this.isGm) return false;
+      const uid = this.newCharForm?.user_id;
+      if (uid === null || uid === undefined) return true;
+      if (Array.isArray(this.registeredUsers) && this.registeredUsers.length > 0) {
+        const owner = this.registeredUsers.find((u) => Number(u.id) === Number(uid));
+        if (owner) return owner.role === 'GameMaster';
+      }
+      try {
+        const authStore = useAuthStore();
+        return Boolean(authStore.user && Number(uid) === Number(authStore.user.id));
       } catch {
         return false;
       }
@@ -2223,6 +2268,8 @@ export default {
       c.current_ess = c.current_ess !== undefined ? Number(c.current_ess) : c.max_ess;
       c.current_xp = Number(c.current_xp || 0);
       c.owner_username = c.owner_username || '';
+      c.owner_role = c.owner_role || '';
+      c.hidden = Boolean(c.hidden);
       c.user_id = c.user_id !== undefined && c.user_id !== null ? Number(c.user_id) : null;
 
       if (c.dex === undefined) c.dex = c.dex_rs || 50;
@@ -2394,6 +2441,7 @@ export default {
         color_theme: '',
         avatar_url: '',
         user_id: defaultUserId,
+        hidden: false,
         str: base.str,
         sta: base.sta,
         dex: base.dex,
@@ -2466,6 +2514,7 @@ export default {
           max_ess: finalMaxEss,
           current_ess: finalMaxEss,
           current_xp: Number(this.newCharForm.current_xp || 0),
+          hidden: this.isNewCharGmOwned ? Boolean(this.newCharForm.hidden) : false,
           skills: [],
           inventory: [],
         };
@@ -2585,6 +2634,11 @@ export default {
           current_ess: this.selectedChar.current_ess !== undefined ? this.selectedChar.current_ess : 50,
           current_xp: this.selectedChar.current_xp !== undefined ? Number(this.selectedChar.current_xp) : 0,
         };
+        if (this.isGm) {
+          payload.hidden = this.isGmOwnedCharacter(this.selectedChar) ? Boolean(this.selectedChar.hidden) : false;
+        } else {
+          delete payload.hidden;
+        }
         const res = await fetch(`/api/characters/${this.selectedChar.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -2597,6 +2651,11 @@ export default {
           const idx = this.characters.findIndex((c) => c.id === updated.id);
           if (idx !== -1) {
             this.characters[idx] = { ...updated };
+          }
+          if (this.selectedChar && this.selectedChar.id === updated.id) {
+            this.selectedChar.hidden = updated.hidden;
+            this.selectedChar.owner_role = updated.owner_role;
+            this.selectedChar.owner_username = updated.owner_username;
           }
         } else {
           const errData = await res.json().catch(() => ({}));
@@ -3899,6 +3958,50 @@ export default {
       };
       return forgedItem;
     },
+    isGmOwnedCharacter(char) {
+      if (!this.isGm || !char) return false;
+      if (char.user_id !== undefined && char.user_id !== null && Array.isArray(this.registeredUsers) && this.registeredUsers.length > 0) {
+        const owner = this.registeredUsers.find((u) => Number(u.id) === Number(char.user_id));
+        if (owner) return owner.role === 'GameMaster';
+      }
+      if (char.owner_role) return char.owner_role === 'GameMaster';
+      try {
+        const authStore = useAuthStore();
+        return Boolean(authStore.user && Number(char.user_id) === Number(authStore.user.id));
+      } catch {
+        return false;
+      }
+    },
+    async toggleCharacterHidden(char) {
+      if (!this.isGmOwnedCharacter(char) || !char?.id) return;
+      this.errorMessage = '';
+      try {
+        const res = await fetch(`/api/characters/${char.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ hidden: !char.hidden }),
+        });
+        if (res.ok) {
+          const updated = this.normalizeCharacterData(await res.json());
+          const idx = this.characters.findIndex((c) => c.id === updated.id);
+          if (idx !== -1) {
+            this.characters[idx] = { ...updated };
+          }
+          if (this.selectedChar && this.selectedChar.id === updated.id) {
+            this.selectedChar.hidden = updated.hidden;
+            this.selectedChar.owner_role = updated.owner_role;
+            this.selectedChar.owner_username = updated.owner_username;
+          }
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          this.errorMessage = errData.error || `Failed to update character visibility (HTTP ${res.status})`;
+        }
+      } catch (err) {
+        console.error('Error toggling character visibility:', err);
+        this.errorMessage = err.message || 'Error updating character visibility';
+      }
+    },
     canReorder(char) {
       if (!char) return false;
       return this.isGm;
@@ -4064,6 +4167,10 @@ export default {
     handleSheetUpdated(payload) {
       if (payload && payload.type === 'character' && payload.sheet) {
         const sheet = this.normalizeCharacterData(payload.sheet);
+        if (sheet.hidden && !this.isGm) {
+          this.handleSheetDeleted({ type: 'character', id: sheet.id });
+          return;
+        }
         const idx = this.characters.findIndex((c) => c.id === sheet.id);
         if (idx !== -1) {
           this.characters[idx] = sheet;
@@ -4284,7 +4391,53 @@ export default {
   box-shadow: 0 0 10px rgba(192, 192, 192, 0.4) !important;
 }
 
-.character-list li.active .char-name {
+.character-list li.active .char-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.char-row-hidden {
+  opacity: 0.72;
+}
+
+.char-hidden-badge {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+  flex-shrink: 0;
+}
+
+.btn-char-visibility {
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 0.78rem;
+  line-height: 1.1;
+  cursor: pointer;
+  color: #cbd5e1;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-char-visibility:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(148, 163, 184, 0.5);
+}
+
+.btn-char-visibility.is-hidden {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+}
+
+.char-name {
   color: #e0e0e0 !important;
   text-shadow: none !important;
 }
@@ -4362,6 +4515,52 @@ export default {
   opacity: 0.25;
   cursor: not-allowed;
   color: #383e47 !important;
+}
+
+.char-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.char-row-hidden {
+  opacity: 0.72;
+}
+
+.char-hidden-badge {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+  flex-shrink: 0;
+}
+
+.btn-char-visibility {
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 0.78rem;
+  line-height: 1.1;
+  cursor: pointer;
+  color: #cbd5e1;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-char-visibility:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(148, 163, 184, 0.5);
+}
+
+.btn-char-visibility.is-hidden {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
 }
 
 .char-name {
@@ -4506,12 +4705,35 @@ export default {
 .psa-select-wrap,
 .char-theme-wrap,
 .char-bg-wrap,
+.char-visibility-wrap,
 .player-select-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
   font-weight: 600;
   font-size: 0.855rem;
+}
+
+.btn-sheet-visibility.is-hidden {
+  background: rgba(245, 158, 11, 0.18) !important;
+  border-color: rgba(245, 158, 11, 0.55) !important;
+  color: #fbbf24 !important;
+}
+
+.char-hidden-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.88rem;
+  color: #fbbf24;
+  user-select: none;
+}
+
+.char-hidden-checkbox-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
 }
 
 .btn-char-color-scheme {

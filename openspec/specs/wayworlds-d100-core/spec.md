@@ -328,14 +328,14 @@ Wayworlds seeds its standard equipment catalog from the **CC-BY-4.0 5e SRD** (pr
 
 ### B. Armor, Shield Deflection & Ward Mitigation
 
-To keep combat fast, Armor provides **Damage Reduction (DR)** or **Damage Halving**, while Shields actively reduce the attacker's hit percentage:
+To keep combat fast, Armor provides **Damage Reduction (DR)** or **Damage Halving** against **non-spell damage only** (spell damage bypasses armor; only Active Wards mitigate spell damage), while Shields actively reduce the attacker's hit percentage:
 
-* **-2 any non-magical attack:** **Padded Armor** (`8 lbs`).
-* **-4 any non-magical attack:** **Hide Armor** (`15 lbs`).
-* **Reduces non-magical damage by 1/4:** **Leather Armor** (`10 lbs`).
-* **Reduces non-magical damage by 1/4 and 2 pts:** **Studded Leather Armor** (`13 lbs`).
-* **Halves any non-magical damage:** **Chain Mail** (`35 lbs`), **Breastplate** (`20 lbs`), **Scale Mail** (`30 lbs`), **Banded Mail** (`35 lbs`).
-* **Halves any damage and -10% to attackers roll of any non-magical attack:** **Mythril Armor** (`25 lbs`), **Full Plate Armor / Full Plate** (`50 lbs`).
+* **-2 any non-spell damage:** **Padded Armor** (`8 lbs`).
+* **-4 any non-spell damage:** **Hide Armor** (`15 lbs`).
+* **Reduces non-spell damage by 1/4:** **Leather Armor** (`10 lbs`).
+* **Reduces non-spell damage by 1/4 and 2 pts:** **Studded Leather Armor** (`13 lbs`).
+* **Halves any non-spell damage:** **Chain Mail** (`35 lbs`), **Breastplate** (`20 lbs`), **Scale Mail** (`30 lbs`), **Banded Mail** (`35 lbs`).
+* **Halves any non-spell damage and -10% to attacker's roll on any non-spell attack:** **Mythril Armor** (`25 lbs`), **Full Plate Armor / Full Plate** (`50 lbs`).
 * **Shields (`6 lbs` — Torpedo-Style Attacker % Penalty):** Equipping a shield directly reduces incoming melee and ranged attackers' target hit percentage:
   * **Formula:** `Attacker Hit % Penalty = -10% (Base Shield) - (Defense & Shield Success: -10%) - (Magic Shield Tier Bonus %)`
   * *Example:* A warrior with a Tier 1 Magic Shield (`-5%`) and a successful *Defense & Shield* roll (`-10%`) imposes a **`-25%` hit penalty** on all incoming attacks.

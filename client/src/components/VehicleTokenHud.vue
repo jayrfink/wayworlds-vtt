@@ -406,12 +406,12 @@ export default {
 }
 .vehicle-token-hud {
   position: absolute;
-  top: 16px;
+  top: 68px;
   bottom: 16px;
   right: 16px;
   width: 380px;
   max-width: 90vw;
-  max-height: calc(100% - 32px);
+  max-height: calc(100% - 84px);
   background-color: var(--bg-panel, #14171c);
   border: 2px solid var(--border-color, #30363d);
   border-radius: 8px;

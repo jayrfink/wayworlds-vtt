@@ -69,6 +69,19 @@
           <svg class="tool-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M5.5 5.5l13 13"/></svg> Clear All Pings
         </button>
 
+        <!-- Per-Map Snap to Grid Toggle (GM only) -->
+        <button
+          v-if="isGm && activeMap"
+          type="button"
+          class="btn-tool btn-snap-toggle"
+          :class="{ active: snapToGrid }"
+          :aria-pressed="snapToGrid"
+          :title="snapToGrid ? 'Snap to Grid is ON for this map (click for free marker movement)' : 'Snap to Grid is OFF for this map (click to snap markers to hexes)'"
+          @click="toggleSnapToGrid"
+        >
+          <svg class="tool-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg> Snap: {{ snapToGrid ? 'On' : 'Off' }}
+        </button>
+
         <!-- GM Fog of War controls -->
         <button
           v-if="isGm"
@@ -152,6 +165,7 @@
           :selected-marker-id="selectedMarkerId"
           :is-gm="isGm"
           :fog-eraser="fogEraser"
+          :snap-to-grid="snapToGrid"
           @marker-moved="onMarkerMoved"
           @marker-selected="onMarkerSelected"
           @markers-updated="markers = $event"
@@ -260,13 +274,24 @@
               </div>
               <div class="form-group grid-visible-group">
                 <label class="grid-visible-label">
+                  <span>Show Grid Lines</span>
                   <input
                     type="checkbox"
                     class="grid-visible-checkbox"
                     v-model="activeMapForm.grid_visible"
                     @change="updateActiveMapSettings"
                   />
-                  Show Grid Lines (markers still snap to hexes)
+                </label>
+              </div>
+              <div class="form-group grid-visible-group">
+                <label class="grid-visible-label">
+                  <span>Snap Markers to Grid</span>
+                  <input
+                    type="checkbox"
+                    class="snap-to-grid-checkbox"
+                    v-model="activeMapForm.snap_to_grid"
+                    @change="updateActiveMapSettings"
+                  />
                 </label>
               </div>
               <div class="form-group">
@@ -389,7 +414,7 @@
             </div>
             <div class="info-row">
               <span class="label">Hex (q, r):</span>
-              <span class="value">({{ selectedMarker.hex_q }}, {{ selectedMarker.hex_r }})</span>
+              <span class="value">({{ formatHexCoord(selectedMarker.hex_q) }}, {{ formatHexCoord(selectedMarker.hex_r) }})</span>
             </div>
             <div class="info-row">
               <span class="label">Overland Miles:</span>
@@ -441,11 +466,11 @@
               <div class="form-row">
                 <div class="form-group">
                   <label>Hex Q:</label>
-                  <input type="number" v-model.number="selectedMarkerForm.hex_q" @change="updateSelectedMarker" />
+                  <input type="number" step="any" v-model.number="selectedMarkerForm.hex_q" @change="updateSelectedMarker" />
                 </div>
                 <div class="form-group">
                   <label>Hex R:</label>
-                  <input type="number" v-model.number="selectedMarkerForm.hex_r" @change="updateSelectedMarker" />
+                  <input type="number" step="any" v-model.number="selectedMarkerForm.hex_r" @change="updateSelectedMarker" />
                 </div>
               </div>
               <div class="form-group">
@@ -491,7 +516,7 @@
                   <span v-if="m.hidden" class="token-hidden-badge">HIDDEN</span>
                 </div>
                 <div class="token-item-right">
-                  <small>({{ m.hex_q }}, {{ m.hex_r }})</small>
+                  <small>({{ formatHexCoord(m.hex_q) }}, {{ formatHexCoord(m.hex_r) }})</small>
                   <button
                     v-if="isGm"
                     type="button"
@@ -832,11 +857,44 @@ const activeMapForm = reactive({
   grid_size: 40,
   hex_miles: 6,
   grid_visible: true,
+  snap_to_grid: true,
   grid_line_width: 1,
   grid_color: '#334155',
   background_url: '',
   fog_enabled: false,
 });
+
+const snapToGrid = computed(() => activeMap.value?.snap_to_grid !== false && activeMap.value?.snap_to_grid !== 0);
+
+function formatHexCoord(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '0';
+  return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+}
+
+async function toggleSnapToGrid() {
+  if (!isGm.value || !activeMap.value?.id) return;
+  const previous = activeMap.value;
+  const next = !snapToGrid.value;
+  activeMap.value = { ...previous, snap_to_grid: next };
+  try {
+    const res = await fetch(`/api/maps/${previous.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ snap_to_grid: next }),
+    });
+    if (res.ok) {
+      activeMap.value = await res.json();
+      fetchMapList();
+    } else {
+      activeMap.value = previous;
+    }
+  } catch (err) {
+    console.error('Failed to toggle snap to grid:', err);
+    activeMap.value = previous;
+  }
+}
 
 const newMapForm = reactive({
   name: '',
@@ -985,7 +1043,8 @@ function syncActiveMapForm(map) {
   activeMapForm.height = map.height || 20;
   activeMapForm.grid_size = map.grid_size || 40;
   activeMapForm.hex_miles = map.hex_miles || 6;
-  activeMapForm.grid_visible = map.grid_visible !== false;
+  activeMapForm.grid_visible = map.grid_visible !== false && map.grid_visible !== 0;
+  activeMapForm.snap_to_grid = map.snap_to_grid !== false && map.snap_to_grid !== 0;
   activeMapForm.grid_line_width = map.grid_line_width || 1;
   activeMapForm.grid_color = map.grid_color || '#334155';
   activeMapForm.background_url = map.background_url || '';
@@ -1077,6 +1136,7 @@ async function updateActiveMapSettings() {
       grid_size: activeMapForm.grid_size,
       hex_miles: activeMapForm.hex_miles || 6,
       grid_visible: Boolean(activeMapForm.grid_visible),
+      snap_to_grid: Boolean(activeMapForm.snap_to_grid),
       grid_line_width: clampGridLineWidth(activeMapForm.grid_line_width),
       grid_color: activeMapForm.grid_color,
       background_url: activeMapForm.background_url,
@@ -3061,6 +3121,37 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.grid-visible-group {
+  margin-bottom: 6px;
+}
+
+.grid-visible-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.grid-visible-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.grid-visible-label input[type="checkbox"]:focus {
+  box-shadow: none;
+  outline: 1px solid var(--theme-bright, #cecece);
+  outline-offset: 2px;
 }
 
 .visibility-section {

@@ -830,14 +830,16 @@ function renderSingleToken(ctx, token, cellX, cellY, gSize, isSelected) {
   // Damage / Wounded Red Overlay
   const damageOverlayState = getTokenDamageOverlayState(token);
   if (damageOverlayState) {
-    drawTokenDamageOverlay(ctx, damageOverlayState, cx, cy, radius);
+    drawTokenDamageOverlay(ctx, damageOverlayState, cx, cy, radius, {
+      isPlayer: Boolean(token.character_id),
+    });
   }
 
   // Token Colored Ring Border
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.strokeStyle = token.color || (token.character_id ? '#52889c' : '#666666');
-  ctx.lineWidth = token.character_id ? 1.8 : 3;
+  ctx.lineWidth = 1.8;
   ctx.stroke();
   ctx.restore();
 

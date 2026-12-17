@@ -520,7 +520,7 @@
             </div>
             <div class="form-group">
               <label for="arm-dr">Armor DR</label>
-              <input id="arm-dr" v-model.trim="armorForm.armor_dr" type="text" placeholder="e.g. 4, half_nonmagical, half_all" />
+              <input id="arm-dr" v-model.trim="armorForm.armor_dr" type="text" placeholder="e.g. 4, half_nonspell, quarter_nonspell" />
             </div>
           </div>
           <div class="form-row-2">
@@ -535,7 +535,7 @@
           </div>
           <div class="form-group">
             <label for="arm-props">Properties / Description</label>
-            <input id="arm-props" v-model.trim="armorForm.properties" type="text" placeholder="e.g. -4 any non magical attack" />
+            <input id="arm-props" v-model.trim="armorForm.properties" type="text" placeholder="e.g. -4 any non-spell damage" />
           </div>
           <div class="modal-actions">
             <button type="button" class="btn-secondary" @click="showArmorModal = false">Cancel</button>
@@ -624,7 +624,7 @@
           <div v-if="editEquipmentForm.category === 'Armor' || editEquipmentForm.category === 'Shield'" class="form-row-2">
             <div class="form-group">
               <label for="edit-eq-dr">Armor DR</label>
-              <input id="edit-eq-dr" v-model="editEquipmentForm.armor_dr" type="text" placeholder="e.g. 4 or half_nonmagical" />
+              <input id="edit-eq-dr" v-model="editEquipmentForm.armor_dr" type="text" placeholder="e.g. 4 or half_nonspell" />
             </div>
             <div class="form-group">
               <label for="edit-eq-pen">Attacker % Penalty</label>

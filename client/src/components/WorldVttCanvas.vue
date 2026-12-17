@@ -76,6 +76,10 @@ const props = defineProps({
     type: Object,
     default: () => ({ shape: 'circle', size: 3 }),
   },
+  snapToGrid: {
+    type: Boolean,
+    default: true,
+  },
 });
 
 const emit = defineEmits([
@@ -191,6 +195,9 @@ const isSpacePressed = ref(false);
 
 const draggingMarker = ref(null);
 const dragCell = ref({ q: 0, r: 0 });
+const dragOffset = ref({ x: 0, y: 0 });
+const dragStartScreen = ref({ x: 0, y: 0 });
+const hasDragged = ref(false);
 
 const imageCache = new Map();
 
@@ -293,12 +300,34 @@ const mapRows = computed(() => props.map?.height || 20);
 const hexW = computed(() => Math.sqrt(3) * hexSize.value);
 const hexH = computed(() => 2 * hexSize.value);
 
+function roundCoord(val) {
+  const r = Math.round(val * 100) / 100;
+  return r === 0 ? 0 : r;
+}
+
+function rowStagger(r) {
+  const m = ((r % 2) + 2) % 2;
+  return m <= 1 ? m : 2 - m;
+}
+
 function getCellCenter(q, r) {
   const w = hexW.value;
   const h = hexH.value;
-  const cx = q * w + ((r & 1) * (w / 2)) + w / 2;
+  const cx = q * w + rowStagger(r) * (w / 2) + w / 2;
   const cy = r * (0.75 * h) + h / 2;
   return { x: cx, y: cy };
+}
+
+function getFractionalCellFromWorld(wx, wy) {
+  const w = hexW.value;
+  const h = hexH.value;
+  const mapW = mapCols.value * w + w / 2;
+  const mapH = mapRows.value * (0.75 * h) + 0.25 * h;
+  const clampedX = Math.max(0, Math.min(mapW, wx));
+  const clampedY = Math.max(0, Math.min(mapH, wy));
+  const r = (clampedY - h / 2) / (0.75 * h);
+  const q = (clampedX - w / 2) / w - rowStagger(r) * 0.5;
+  return { q: roundCoord(q), r: roundCoord(r) };
 }
 
 function getCellFromWorld(wx, wy) {
@@ -666,8 +695,8 @@ function onMouseDown(e) {
 
     if (props.activeTool === 'select') {
       const candidates = props.markers.filter((m) => {
-        if (cell && m.hex_q === cell.q && m.hex_r === cell.r) return true;
-        const center = getCellCenter(m.hex_q, m.hex_r);
+        if (props.snapToGrid && cell && m.hex_q === cell.q && m.hex_r === cell.r) return true;
+        const center = getCellCenter(m.hex_q ?? 0, m.hex_r ?? 0);
         const radius = hexSize.value * 0.7;
         const dist = Math.sqrt((worldPos.x - center.x) ** 2 + (worldPos.y - center.y) ** 2);
         return dist <= radius;
@@ -684,8 +713,12 @@ function onMouseDown(e) {
       }
 
       if (hitMarker) {
+        const center = getCellCenter(hitMarker.hex_q ?? 0, hitMarker.hex_r ?? 0);
+        dragOffset.value = { x: worldPos.x - center.x, y: worldPos.y - center.y };
+        dragStartScreen.value = { x: e.clientX, y: e.clientY };
+        hasDragged.value = false;
         draggingMarker.value = hitMarker;
-        dragCell.value = { q: hitMarker.hex_q, r: hitMarker.hex_r };
+        dragCell.value = { q: hitMarker.hex_q ?? 0, r: hitMarker.hex_r ?? 0 };
         emit('marker-selected', hitMarker);
       } else {
         emit('marker-selected', null);
@@ -725,9 +758,22 @@ function onMouseMove(e) {
     return;
   }
 
-  if (cell && draggingMarker.value) {
-    dragCell.value = cell;
-    requestRender();
+  if (draggingMarker.value) {
+    const movedDist = Math.hypot(e.clientX - dragStartScreen.value.x, e.clientY - dragStartScreen.value.y);
+    if (movedDist >= 3) {
+      hasDragged.value = true;
+    }
+    if (hasDragged.value) {
+      const targetWorldX = worldPos.x - dragOffset.value.x;
+      const targetWorldY = worldPos.y - dragOffset.value.y;
+      if (props.snapToGrid) {
+        const snapped = getCellFromWorld(targetWorldX, targetWorldY);
+        if (snapped) dragCell.value = snapped;
+      } else {
+        dragCell.value = getFractionalCellFromWorld(targetWorldX, targetWorldY);
+      }
+      requestRender();
+    }
   }
 }
 
@@ -760,7 +806,7 @@ function onMouseUp(e) {
   }
 
   if (draggingMarker.value) {
-    if (dragCell.value.q !== draggingMarker.value.hex_q || dragCell.value.r !== draggingMarker.value.hex_r) {
+    if (hasDragged.value && (dragCell.value.q !== draggingMarker.value.hex_q || dragCell.value.r !== draggingMarker.value.hex_r)) {
       emit('marker-moved', {
         id: draggingMarker.value.id,
         hex_q: dragCell.value.q,
@@ -768,6 +814,7 @@ function onMouseUp(e) {
       });
     }
     draggingMarker.value = null;
+    hasDragged.value = false;
     requestRender();
   }
 }

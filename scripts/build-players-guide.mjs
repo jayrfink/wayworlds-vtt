@@ -593,11 +593,14 @@ function buildChapters({ ref, rules, spells, inventoryItems, vehicles, lore, man
 
   const formatDr = (it) => {
     if (it.category === 'Shield') return `${it.attacker_pct_penalty || -10}% to incoming attack rolls`;
-    if (it.armor_dr === 'half_all') return `Halves all damage & ${it.attacker_pct_penalty || -10}% to non-magic attacker roll`;
-    if (it.armor_dr === 'half_nonmagical') return 'Halves non-magical damage';
-    if (it.armor_dr === 'quarter_nonmagical') return 'Reduces non-magical damage by 1/4';
-    if (it.armor_dr === 'quarter_nonmagical_plus_2') return 'Reduces non-magical damage by 1/4 and 2 pts';
-    if (typeof it.armor_dr === 'number') return `-${it.armor_dr} DR vs non-magical attacks`;
+    if (it.armor_dr === 'half_nonspell' && it.attacker_pct_penalty) {
+      return `Halves non-spell damage & ${it.attacker_pct_penalty}% to non-spell attacker roll`;
+    }
+    if (it.armor_dr === 'half_all') return `Halves non-spell damage & ${it.attacker_pct_penalty || -10}% to non-spell attacker roll`;
+    if (it.armor_dr === 'half_nonspell' || it.armor_dr === 'half_nonmagical') return 'Halves non-spell damage';
+    if (it.armor_dr === 'quarter_nonspell' || it.armor_dr === 'quarter_nonmagical') return 'Reduces non-spell damage by 1/4';
+    if (it.armor_dr === 'quarter_nonspell_plus_2' || it.armor_dr === 'quarter_nonmagical_plus_2') return 'Reduces non-spell damage by 1/4 and 2 pts';
+    if (typeof it.armor_dr === 'number') return `-${it.armor_dr} DR vs non-spell damage`;
     return it.properties || '—';
   };
 

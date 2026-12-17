@@ -246,6 +246,58 @@ describe('Sheets API & Socket.io', () => {
       expect(clampHigh.body.current_ess).toBe(100);
     });
 
+    it('cascades character sheet current_sta and sta updates (including 0 STA) to linked tokens and emits token:updated', async () => {
+      const agent = request.agent(app);
+      await agent.post('/api/auth/register').send({ username: 'stasync', password: 'password123' });
+      await agent.post('/api/auth/login').send({ username: 'stasync', password: 'password123' });
+
+      const createRes = await agent.post('/api/characters').send({
+        name: 'Talia',
+        race: 'Dawn Elf',
+        sta: 50,
+        current_sta: 45,
+      });
+      expect(createRes.status).toBe(201);
+      const charId = createRes.body.id;
+
+      const mapInfo = db.prepare("INSERT INTO maps (user_id, name, width, height) VALUES (1, 'Crypt', 20, 20)").run();
+      const tokenInfo = db.prepare(`
+        INSERT INTO tokens (map_id, character_id, name, current_hp, max_hp)
+        VALUES (?, ?, 'Talia Token', 45, 50)
+      `).run(mapInfo.lastInsertRowid, charId);
+
+      const emitSpy = vi.spyOn(io, 'emit');
+
+      const dropRes = await agent.put(`/api/characters/${charId}`).send({
+        current_sta: 15,
+      });
+      expect(dropRes.status).toBe(200);
+      expect(dropRes.body.current_sta).toBe(15);
+
+      let tokenRow = db.prepare('SELECT current_hp, max_hp FROM tokens WHERE id = ?').get(tokenInfo.lastInsertRowid);
+      expect(tokenRow.current_hp).toBe(15);
+      expect(tokenRow.max_hp).toBe(50);
+      expect(emitSpy).toHaveBeenCalledWith('token:updated', expect.objectContaining({
+        token: expect.objectContaining({ id: tokenInfo.lastInsertRowid, current_hp: 15, max_hp: 50 }),
+      }));
+
+      emitSpy.mockClear();
+      const zeroRes = await agent.put(`/api/characters/${charId}`).send({
+        sta: 60,
+        current_sta: 0,
+      });
+      expect(zeroRes.status).toBe(200);
+      expect(zeroRes.body.current_sta).toBe(0);
+      expect(zeroRes.body.sta).toBe(60);
+
+      tokenRow = db.prepare('SELECT current_hp, max_hp FROM tokens WHERE id = ?').get(tokenInfo.lastInsertRowid);
+      expect(tokenRow.current_hp).toBe(0);
+      expect(tokenRow.max_hp).toBe(60);
+      expect(emitSpy).toHaveBeenCalledWith('token:updated', expect.objectContaining({
+        token: expect.objectContaining({ id: tokenInfo.lastInsertRowid, current_hp: 0, max_hp: 60 }),
+      }));
+    });
+
     it('manages current_xp on create and update, default 0 and clamps to min 0', async () => {
       const agent = request.agent(app);
       await agent.post('/api/auth/register').send({ username: 'player1', password: 'password123' });
@@ -756,6 +808,94 @@ describe('Sheets API & Socket.io', () => {
       const getRes = await agent.get(`/api/characters/${createRes.body.id}`);
       expect(getRes.status).toBe(200);
       expect(getRes.body.grimoire).toEqual(updatedGrimoire);
+    });
+
+    it('allows GM to hide GM-owned (GMPC) sheets from players, enforces GM-ownership rule, and scopes socket events', async () => {
+      const gmAgent = request.agent(app);
+      await gmAgent.post('/api/auth/register').send({ username: 'gmpc_gm', password: 'password123', role: 'GameMaster' });
+      await gmAgent.post('/api/auth/login').send({ username: 'gmpc_gm', password: 'password123' });
+
+      const playerReg = await gmAgent.post('/api/auth/register').send({ username: 'gmpc_player', password: 'password123', role: 'Player' });
+      const playerId = playerReg.body.id;
+      const playerAgent = request.agent(app);
+      await playerAgent.post('/api/auth/login').send({ username: 'gmpc_player', password: 'password123' });
+
+      const toSpy = vi.spyOn(io, 'to');
+      const exceptSpy = vi.spyOn(io, 'except');
+
+      try {
+        // 1. GM creates a hidden GM-owned (GMPC) character sheet
+        const createRes = await gmAgent.post('/api/characters').send({
+          name: 'Brother Kael (GMPC)',
+          race: 'Dawn Elf',
+          hidden: true,
+        });
+        expect(createRes.status).toBe(201);
+        expect(createRes.body.hidden).toBe(true);
+        expect(createRes.body.owner_role).toBe('GameMaster');
+        const gmpcId = createRes.body.id;
+        expect(toSpy).toHaveBeenCalledWith('role:GameMaster');
+
+        // 2. GM sees the hidden sheet, Player does not
+        const gmList = await gmAgent.get('/api/characters');
+        expect(gmList.body.some(c => c.id === gmpcId && c.hidden === true)).toBe(true);
+
+        const pList = await playerAgent.get('/api/characters');
+        expect(pList.status).toBe(200);
+        expect(pList.body.some(c => c.id === gmpcId)).toBe(false);
+
+        expect((await gmAgent.get(`/api/characters/${gmpcId}`)).status).toBe(200);
+        expect((await playerAgent.get(`/api/characters/${gmpcId}`)).status).toBe(404);
+
+        // 3. Player cannot create or hide a character sheet
+        const pCreateHidden = await playerAgent.post('/api/characters').send({
+          name: 'Sneaky PC',
+          race: 'Mixlander',
+          hidden: true,
+        });
+        expect(pCreateHidden.status).toBe(403);
+
+        // 4. GM cannot hide a player-owned sheet
+        const gmForPlayerHidden = await gmAgent.post('/api/characters').send({
+          name: 'Player Owned Hidden',
+          race: 'Mixlander',
+          user_id: playerId,
+          hidden: true,
+        });
+        expect(gmForPlayerHidden.status).toBe(400);
+
+        const playerChar = await gmAgent.post('/api/characters').send({
+          name: 'Visible Player PC',
+          race: 'Mixlander',
+          user_id: playerId,
+        });
+        expect(playerChar.status).toBe(201);
+        expect((await gmAgent.put(`/api/characters/${playerChar.body.id}`).send({ hidden: true })).status).toBe(400);
+        expect((await playerAgent.put(`/api/characters/${playerChar.body.id}`).send({ hidden: true })).status).toBe(403);
+
+        // 5. GM unhides GMPC sheet -> emits to players, players can see it
+        toSpy.mockClear();
+        exceptSpy.mockClear();
+        const unhideRes = await gmAgent.put(`/api/characters/${gmpcId}`).send({ hidden: false });
+        expect(unhideRes.status).toBe(200);
+        expect(unhideRes.body.hidden).toBe(false);
+        expect(toSpy).toHaveBeenCalledWith('role:GameMaster');
+        expect(exceptSpy).toHaveBeenCalledWith('role:GameMaster');
+        expect((await playerAgent.get(`/api/characters/${gmpcId}`)).status).toBe(200);
+
+        // 6. GM hides it again, then reassigns it to a Player -> auto-unhides
+        await gmAgent.put(`/api/characters/${gmpcId}`).send({ hidden: true });
+        expect((await playerAgent.get(`/api/characters/${gmpcId}`)).status).toBe(404);
+
+        const reassignRes = await gmAgent.put(`/api/characters/${gmpcId}`).send({ user_id: playerId });
+        expect(reassignRes.status).toBe(200);
+        expect(reassignRes.body.owner_role).toBe('Player');
+        expect(reassignRes.body.hidden).toBe(false);
+        expect((await playerAgent.get(`/api/characters/${gmpcId}`)).status).toBe(200);
+      } finally {
+        toSpy.mockRestore();
+        exceptSpy.mockRestore();
+      }
     });
   });
 });

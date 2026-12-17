@@ -67,6 +67,19 @@ describe('combatReference', () => {
         expect(a).toHaveProperty('notes');
       });
     });
+
+    it('specifies that physical armor only absorbs non-spell damage', () => {
+      const physicalArmor = RANGED_COMBAT_REF.armor.filter((a) =>
+        ['Light Armor', 'Medium Armor', 'Heavy Armor'].includes(a.type)
+      );
+      expect(physicalArmor.length).toBeGreaterThanOrEqual(6);
+      physicalArmor.forEach((a) => {
+        expect(a.protection).toMatch(/non-spell/i);
+        expect(a.notes).toContain('Does not absorb spell damage');
+        expect(a.protection).not.toMatch(/non-?magical/i);
+        expect(a.notes).not.toMatch(/non-?magical/i);
+      });
+    });
   });
 
   describe('MELEE_COMBAT_REF', () => {

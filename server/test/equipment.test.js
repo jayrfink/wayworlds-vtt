@@ -85,40 +85,46 @@ describe('GET /api/equipment - Wayworlds Fantasy Equipment Catalog', () => {
     const padded = itemMap.get('Padded Armor');
     expect(padded.category).toBe('Armor');
     expect(padded.armor_dr).toBe(2);
-    expect(padded.properties).toBe('-2 any non-magical attack');
+    expect(padded.properties).toBe('-2 any non-spell damage');
 
     const leather = itemMap.get('Leather Armor');
     expect(leather.category).toBe('Armor');
-    expect(leather.armor_dr).toBe('quarter_nonmagical');
+    expect(leather.armor_dr).toBe('quarter_nonspell');
     expect(leather.weight_lbs).toBe(10);
-    expect(leather.properties).toBe('Reduces non-magical damage by 1/4');
+    expect(leather.properties).toBe('Reduces non-spell damage by 1/4');
 
     const hide = itemMap.get('Hide Armor');
     expect(hide.category).toBe('Armor');
     expect(hide.armor_dr).toBe(4);
-    expect(hide.properties).toBe('-4 any non magical attack');
+    expect(hide.properties).toBe('-4 any non-spell damage');
 
     const studded = itemMap.get('Studded Leather Armor');
     expect(studded.category).toBe('Armor');
-    expect(studded.armor_dr).toBe('quarter_nonmagical_plus_2');
-    expect(studded.properties).toBe('Reduces non-magical damage by 1/4 and 2 pts');
+    expect(studded.armor_dr).toBe('quarter_nonspell_plus_2');
+    expect(studded.properties).toBe('Reduces non-spell damage by 1/4 and 2 pts');
 
     const chain = itemMap.get('Chain Mail');
     expect(chain.category).toBe('Armor');
-    expect(chain.armor_dr).toBe('half_nonmagical');
-    expect(chain.properties).toBe('Halves any non magical damage');
+    expect(chain.armor_dr).toBe('half_nonspell');
+    expect(chain.properties).toBe('Halves any non-spell damage');
 
     const plate = itemMap.get('Full Plate');
-    expect(plate.armor_dr).toBe('half_all');
+    expect(plate.armor_dr).toBe('half_nonspell');
     expect(plate.attacker_pct_penalty).toBe(-10);
     expect(plate.weight_lbs).toBe(50);
-    expect(plate.properties).toBe('Halves any damage and -10% to attackers roll of any non magical attack');
+    expect(plate.properties).toBe("Halves any non-spell damage and -10% to attacker's roll on any non-spell attack");
 
     const mythril = itemMap.get('Mythril Armor');
     expect(mythril.category).toBe('Armor');
-    expect(mythril.armor_dr).toBe('half_all');
+    expect(mythril.armor_dr).toBe('half_nonspell');
     expect(mythril.attacker_pct_penalty).toBe(-10);
-    expect(mythril.properties).toBe('Halves any damage and -10% to attackers roll of any non magical attack');
+    expect(mythril.properties).toBe("Halves any non-spell damage and -10% to attacker's roll on any non-spell attack");
+
+    for (const item of response.body.filter(i => i.category === 'Armor')) {
+      expect(item.armor_dr).not.toBe('half_all');
+      expect(item.properties).toMatch(/non-spell/i);
+      expect(item.properties).not.toMatch(/non-?magical/i);
+    }
 
     const shield = itemMap.get('Shield');
     expect(shield.category).toBe('Shield');

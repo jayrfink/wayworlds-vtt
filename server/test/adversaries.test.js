@@ -369,4 +369,119 @@ describe('Adversaries API - Template Delete & Token Update', () => {
     });
     expect(invalidCharRes.status).toBe(400);
   });
+
+  it('PUT /api/adversaries/:id updates attacks, damage, traits & stats, syncs map tokens, and emits events', async () => {
+    const tplId = `editable-raider-t2-${Date.now()}`;
+    const createRes = await agent.post('/api/adversaries').send({
+      template_id: tplId,
+      name: 'Frost Raider',
+      category: 'npc',
+      threat_tier: 2,
+      token_image_path: '',
+      token_size: 1,
+      hp_max: 20,
+      defense_summary: 'Chainmail',
+      movement: '12 m/s',
+      initiative_mod: 2,
+      actions: [{ name: 'Axe', target_pct: 55, damage: '2d10' }],
+      traits: [{ name: 'Hardy', description: 'Tough warrior' }],
+      system_data: { ess_max: 10 },
+    });
+    expect(createRes.status).toBe(201);
+
+    const spawnRes = await agent.post('/api/adversaries/spawn').send({
+      mapId,
+      templateId: tplId,
+      count: 2,
+    });
+    expect(spawnRes.status).toBe(201);
+    const [healthyToken, woundedToken] = spawnRes.body.tokens;
+
+    // Damage second token before editing template hp_max
+    await agent.put(`/api/tokens/${woundedToken.id}`).send({ current_hp: 11 });
+
+    const emitSpy = vi.spyOn(io, 'emit');
+
+    const updateRes = await agent.put(`/api/adversaries/${tplId}`).send({
+      name: 'Frost Warlord',
+      threat_tier: 3,
+      hp_max: 35,
+      initiative_mod: 6,
+      movement: '14 m/s',
+      defense_summary: 'Heavy Plate (1/4 DR)',
+      actions: [
+        { name: 'Greataxe', target_pct: 72, damage: '3d10+4', range: 'Melee', ess_cost: 0, description: 'Brutal cleave' },
+        { name: 'Frost Bolt', target_pct: 60, damage: '2d10', range: '25m', ess_cost: 3, description: 'Chilling beam' },
+      ],
+      traits: [
+        { name: 'Relentless', description: 'Ignores first stun' },
+        { name: 'Pack Leader', description: '+10% nearby allies' },
+      ],
+      system_data: { ess_max: 18 },
+    });
+
+    expect(updateRes.status).toBe(200);
+    expect(updateRes.body.updatedTokensCount).toBe(2);
+    expect(updateRes.body.template.name).toBe('Frost Warlord');
+    expect(updateRes.body.template.threat_tier).toBe(3);
+    expect(updateRes.body.template.hp_max).toBe(35);
+    expect(updateRes.body.template.actions).toEqual([
+      { name: 'Greataxe', target_pct: 72, damage: '3d10+4', range: 'Melee', ess_cost: 0, description: 'Brutal cleave' },
+      { name: 'Frost Bolt', target_pct: 60, damage: '2d10', range: '25m', ess_cost: 3, description: 'Chilling beam' },
+    ]);
+    expect(updateRes.body.template.traits).toHaveLength(2);
+
+    const fetched = await agent.get(`/api/adversaries/${tplId}`);
+    expect(fetched.status).toBe(200);
+    expect(fetched.body.actions[0].damage).toBe('3d10+4');
+
+    const mapState = await agent.get('/api/maps/active?type=rpg');
+    const updatedHealthy = mapState.body.tokens.find((t) => t.id === healthyToken.id);
+    const updatedWounded = mapState.body.tokens.find((t) => t.id === woundedToken.id);
+    expect(updatedHealthy.max_hp).toBe(35);
+    expect(updatedHealthy.current_hp).toBe(35);
+    expect(updatedWounded.max_hp).toBe(35);
+    expect(updatedWounded.current_hp).toBe(11);
+
+    expect(emitSpy).toHaveBeenCalledWith('adversary:saved', expect.objectContaining({
+      template: expect.objectContaining({ template_id: tplId, hp_max: 35 }),
+    }));
+    expect(emitSpy).toHaveBeenCalledWith('token:updated', expect.objectContaining({
+      token: expect.objectContaining({ template_id: tplId, max_hp: 35 }),
+    }));
+  });
+
+  it('PUT /api/adversaries/:id validates permissions, existence, and payload fields', async () => {
+    const missingRes = await agent.put('/api/adversaries/does-not-exist').send({ name: 'Ghost' });
+    expect(missingRes.status).toBe(404);
+
+    const tplId = `validate-edit-${Date.now()}`;
+    await agent.post('/api/adversaries').send({
+      template_id: tplId,
+      name: 'Scout',
+      category: 'npc',
+      threat_tier: 1,
+      token_image_path: '',
+      hp_max: 15,
+      defense_summary: 'Leather',
+      movement: '12 m/s',
+      initiative_mod: 1,
+      actions: [{ name: 'Knife', target_pct: 45, damage: '1d10' }],
+      traits: [],
+      system_data: {},
+    });
+
+    const badActions = await agent.put(`/api/adversaries/${tplId}`).send({ actions: 'not-an-array' });
+    expect(badActions.status).toBe(400);
+
+    const badTier = await agent.put(`/api/adversaries/${tplId}`).send({ threat_tier: 99 });
+    expect(badTier.status).toBe(400);
+
+    // Non-GM player is rejected with 403
+    await agent.post('/api/auth/register').send({ username: 'player_edit_denied', password: 'password123', role: 'Player' });
+    const pAgent = request.agent(app);
+    await pAgent.post('/api/auth/login').send({ username: 'player_edit_denied', password: 'password123' });
+    const deniedRes = await pAgent.put(`/api/adversaries/${tplId}`).send({ name: 'Hacked' });
+    expect(deniedRes.status).toBe(403);
+  });
 });

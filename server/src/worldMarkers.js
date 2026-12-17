@@ -15,6 +15,12 @@ function num(v) {
   return Number.isFinite(n) ? n : null;
 }
 
+function clampHexCoord(val) {
+  const clamped = Math.max(-10000, Math.min(10000, val));
+  const rounded = Math.round(clamped * 100) / 100;
+  return rounded === 0 ? 0 : rounded;
+}
+
 export function formatWorldMarker(row) {
   if (!row) return null;
   return {
@@ -40,8 +46,8 @@ export function createWorldMarkerRouter(db, io) {
     const x = num(body.x_miles);
     const y = num(body.y_miles);
     if (q !== null && r !== null) {
-      const cq = Math.round(q);
-      const cr = Math.round(r);
+      const cq = clampHexCoord(q);
+      const cr = clampHexCoord(r);
       return { hex_q: cq, hex_r: cr, ...hexToMiles(cq, cr, hexMiles) };
     }
     if (x !== null && y !== null) {

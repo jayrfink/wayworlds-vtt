@@ -109,6 +109,7 @@ function migrate(db, dataDir = null) {
       notes TEXT DEFAULT '',
       avatar_url TEXT DEFAULT '',
       sort_order INTEGER NOT NULL DEFAULT 0,
+      hidden INTEGER NOT NULL DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -334,6 +335,9 @@ if (!mapCols.includes('map_type')) {
   if (!charCols.includes('sheet_bg')) {
     db.exec("ALTER TABLE character_sheets ADD COLUMN sheet_bg TEXT DEFAULT ''");
   }
+  if (!charCols.includes('hidden')) {
+    db.exec('ALTER TABLE character_sheets ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0');
+  }
 
   const charTableInfo = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='character_sheets'").get();
   if (charTableInfo && charTableInfo.sql && (
@@ -399,6 +403,10 @@ if (!mapCols.includes('map_type')) {
     });
     migrateCharSheets();
     db.pragma('foreign_keys = ON');
+    const postMigrateCols = db.prepare("PRAGMA table_info(character_sheets)").all().map(c => c.name);
+    if (!postMigrateCols.includes('hidden')) {
+      db.exec('ALTER TABLE character_sheets ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0');
+    }
   }
 
   try {

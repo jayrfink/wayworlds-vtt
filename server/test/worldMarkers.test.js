@@ -201,6 +201,36 @@ describe('World Maps & WorldMarker API', () => {
       toSpy.mockRestore();
       exceptSpy.mockRestore();
     });
+
+    it('accepts and persists fractional sub-hex coordinates on POST/PUT and snap_to_grid on world maps', async () => {
+      const snapOffRes = await gmAgent.put(`/api/maps/${worldMapId}`).send({ snap_to_grid: false });
+      expect(snapOffRes.status).toBe(200);
+      expect(snapOffRes.body.snap_to_grid).toBe(false);
+
+      const created = await gmAgent.post('/api/world-markers').send({
+        map_id: worldMapId,
+        marker_type: 'poi',
+        name: 'Mountain Pass',
+        hex_q: 2.346,
+        hex_r: 1.5,
+      });
+      expect(created.status).toBe(201);
+      expect(created.body.hex_q).toBe(2.35);
+      expect(created.body.hex_r).toBe(1.5);
+
+      const moved = await gmAgent.put(`/api/world-markers/${created.body.id}`).send({
+        hex_q: 4.12,
+        hex_r: 3.78,
+      });
+      expect(moved.status).toBe(200);
+      expect(moved.body.hex_q).toBe(4.12);
+      expect(moved.body.hex_r).toBe(3.78);
+
+      // Re-enabling snap_to_grid persists cleanly
+      const snapOnRes = await gmAgent.put(`/api/maps/${worldMapId}`).send({ snap_to_grid: true });
+      expect(snapOnRes.status).toBe(200);
+      expect(snapOnRes.body.snap_to_grid).toBe(true);
+    });
   });
 
   describe('DELETE /api/world-markers/:id', () => {

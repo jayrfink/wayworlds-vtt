@@ -12,6 +12,16 @@
       </div>
       <div class="hud-header-actions">
         <button
+          v-if="isGm && template"
+          type="button"
+          class="btn-hud-edit-template"
+          :class="{ active: isEditingTemplate }"
+          title="Edit adversary attacks, damage, traits & stats"
+          @click="toggleEditTemplate"
+        >
+          {{ isEditingTemplate ? '✕ Editing' : '✏️ Edit' }}
+        </button>
+        <button
           v-if="isGm"
           type="button"
           class="btn-hud-copy-token"
@@ -117,8 +127,18 @@
         </div>
       </section>
 
-      <!-- BOTTOM READ-ONLY REFERENCE CARD -->
-      <section v-if="template" class="hud-section reference-card">
+      <!-- BOTTOM REFERENCE OR INLINE TEMPLATE EDITOR -->
+      <section v-if="template && isEditingTemplate" class="hud-section reference-card">
+        <AdversaryTemplateEditor
+          :template="template"
+          :saving="isSavingTemplate"
+          :error="editTemplateError"
+          @save="saveTemplateEdits"
+          @cancel="isEditingTemplate = false"
+        />
+      </section>
+
+      <section v-else-if="template" class="hud-section reference-card">
         <!-- Quick Stats Overview -->
         <div class="stats-overview-grid">
           <div class="overview-item">
@@ -177,8 +197,13 @@
 </template>
 
 <script>
+import AdversaryTemplateEditor from './AdversaryTemplateEditor.vue';
+
 export default {
   name: 'AdversaryTokenHud',
+  components: {
+    AdversaryTemplateEditor,
+  },
   props: {
     token: {
       type: Object,
@@ -189,9 +214,12 @@ export default {
       default: false,
     },
   },
-  emits: ['close', 'update:token', 'roll-attack', 'roll-damage', 'change-token', 'copy-token'],
+  emits: ['close', 'update:token', 'roll-attack', 'roll-damage', 'change-token', 'copy-token', 'template-saved'],
   data() {
     return {
+      isEditingTemplate: false,
+      isSavingTemplate: false,
+      editTemplateError: '',
       availableConditions: [
         { name: 'Stunned', icon: '⚡' },
         { name: 'Unconscious', icon: '💀' },
@@ -223,6 +251,12 @@ export default {
     },
     maxEss() {
       return this.template?.system_data?.ess_max || 50;
+    },
+  },
+  watch: {
+    'token.id'() {
+      this.isEditingTemplate = false;
+      this.editTemplateError = '';
     },
   },
   methods: {
@@ -337,6 +371,39 @@ export default {
         layer: nextLayer,
       });
     },
+    toggleEditTemplate() {
+      this.editTemplateError = '';
+      this.isEditingTemplate = !this.isEditingTemplate;
+    },
+    async saveTemplateEdits(payload) {
+      const tplId = this.template?.template_id || this.token?.template_id;
+      if (!tplId || this.isSavingTemplate) return;
+      this.isSavingTemplate = true;
+      this.editTemplateError = '';
+      try {
+        const res = await fetch(`/api/adversaries/${encodeURIComponent(tplId)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          this.editTemplateError =
+            (Array.isArray(data.details) && data.details.join(', ')) ||
+            data.error ||
+            `Failed to save adversary (${res.status})`;
+          return;
+        }
+        const updatedTemplate = data.template || data;
+        this.isEditingTemplate = false;
+        this.$emit('template-saved', updatedTemplate);
+      } catch (err) {
+        this.editTemplateError = err.message || 'Failed to save adversary changes';
+      } finally {
+        this.isSavingTemplate = false;
+      }
+    },
   },
 };
 </script>
@@ -345,7 +412,9 @@ export default {
 .hud-header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .btn-hud-visibility {
@@ -361,6 +430,7 @@ export default {
   transition: all 0.15s ease;
 }
 
+.btn-hud-edit-template,
 .btn-hud-copy-token,
 .btn-hud-change-token {
   background: rgba(56, 189, 248, 0.15);
@@ -374,6 +444,8 @@ export default {
   transition: all 0.15s ease;
 }
 
+.btn-hud-edit-template:hover,
+.btn-hud-edit-template.active,
 .btn-hud-copy-token:hover,
 .btn-hud-change-token:hover {
   background: rgba(56, 189, 248, 0.28);
@@ -392,12 +464,12 @@ export default {
 
 .adversary-token-hud {
   position: absolute;
-  top: 16px;
+  top: 68px;
   bottom: 16px;
   right: 16px;
-  width: 360px;
+  width: 380px;
   max-width: 90vw;
-  max-height: calc(100% - 32px);
+  max-height: calc(100% - 84px);
   background-color: var(--bg-panel, #14171c);
   border: 2px solid var(--border-color, #30363d);
   border-radius: 8px;
