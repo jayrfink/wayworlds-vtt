@@ -464,7 +464,7 @@ function buildChapters({ ref, rules, spells, inventoryItems, vehicles, lore, man
       sectionHead('Universal Framework', 'Universal Magnitude Table'),
       callout(
         '🔮',
-        '<strong>Universal Casting Cost:</strong> <code>Cast Tier × 2</code> (paid from <strong>ESS</strong> for Magic and Ki traditions, or directly from <strong>STA</strong> for Blood and Warg). Tier 0 powers (cantrips and techniques) cost <strong>0 fuel</strong>.'
+        '<strong>Universal Casting Cost:</strong> <code>Cast Tier × 2</code> (paid from <strong>ESS</strong> for Magic and Ki traditions, or directly from <strong>STA</strong> for Blood and Warg). Tier 0 powers (cantrips and techniques) cost <strong>0 fuel</strong>. <strong>Ward / Heal</strong> is restricted exclusively to <em>Druidic</em>, <em>Witchcraft</em>, and <em>Spiritual</em> magic, and no spell outside Ward / Heal can heal characters.'
       ),
       table(
         ['Tier', 'Cost', 'Strike (Single Target)', 'Blast / Cleave (Area)', 'Ward / Heal', 'Hex / Control'],

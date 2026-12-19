@@ -42,6 +42,7 @@ describe('GET /api/spells - Wayworlds Spells & Martial Techniques Catalog', () =
 
   it('validates schema for all spell examples', () => {
     const validCategories = ['strike', 'blast', 'ward_heal', 'hex_summon'];
+    const healingTraditions = ['Druidic', 'Witchcraft', 'Spiritual'];
     for (const spell of response.body) {
       expect(typeof spell.name).toBe('string');
       expect(spell.name.trim().length).toBeGreaterThan(0);
@@ -51,6 +52,11 @@ describe('GET /api/spells - Wayworlds Spells & Martial Techniques Catalog', () =
       expect(spell.default_tier).toBeGreaterThanOrEqual(0);
       expect(typeof spell.range_area).toBe('string');
       expect(typeof spell.description).toBe('string');
+      if (spell.category === 'ward_heal') {
+        expect(healingTraditions).toContain(spell.tradition);
+      } else {
+        expect(spell.description).not.toMatch(/restore\s+\d+d?\d*\s+STA/i);
+      }
     }
   });
 });
@@ -147,6 +153,33 @@ describe('POST / PUT / DELETE /api/spells - GM-Only Authorization & Validation',
     });
     expect(res.status).toBe(200);
     expect(res.body.description).toBe('Updated test projectile flavor text.');
+  });
+
+  it('restricts ward_heal spell examples to Druidic, Witchcraft, and Spiritual traditions on POST and PUT', async () => {
+    const badPost = await gmAgent.post('/api/spells').send({
+      name: 'Forbidden Arcane Heal',
+      tradition: 'Arcane',
+      category: 'ward_heal',
+      default_tier: 1,
+      description: 'Should be rejected.',
+    });
+    expect(badPost.status).toBe(400);
+    expect(badPost.body.error).toMatch(/Druidic, Witchcraft, and Spiritual/i);
+
+    const badPut = await gmAgent.put('/api/spells/sp_test_1').send({
+      category: 'ward_heal',
+    });
+    expect(badPut.status).toBe(400);
+
+    const goodPost = await gmAgent.post('/api/spells').send({
+      name: 'Witch Balm',
+      tradition: 'Witchcraft',
+      category: 'ward_heal',
+      default_tier: 1,
+      description: 'Restores 1d10 STA.',
+    });
+    expect(goodPost.status).toBe(201);
+    expect(goodPost.body.category).toBe('ward_heal');
   });
 
   it('blocks non-GM player from deleting a spell example with 403', async () => {

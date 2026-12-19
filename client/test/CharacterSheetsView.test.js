@@ -2067,11 +2067,21 @@ describe('CharacterSheetsView - Equipment Catalog & Inventory Logic', () => {
       // Verify ward_heal spells always succeed with target 99%
       const wardSpell = {
         name: 'Aegis of Light',
-        tradition: 'Arcane',
+        tradition: 'Spiritual',
         default_tier: 1,
         category: 'ward_heal',
       };
       expect(CharacterSheetsView.methods.getSpellTargetPct.call(vm, wardSpell)).toBe(99);
+
+      // Character without Druidic, Witchcraft, or Spiritual cannot add a ward_heal spell (coerced to strike)
+      const coerced = vm.addGrimoireEntry({
+        name: 'Attempted Arcane Heal',
+        tradition: 'Arcane',
+        default_tier: 1,
+        category: 'ward_heal',
+      });
+      expect(coerced.category).toBe('strike');
+      vm.removeGrimoireEntry(1);
 
       // Verify pinned essence attribute updates getSpellTargetPct
       vm.selectedChar.log = 80;
@@ -2084,7 +2094,7 @@ describe('CharacterSheetsView - Equipment Catalog & Inventory Logic', () => {
 
       vm.removeGrimoireEntry(0);
       expect(vm.selectedChar.grimoire.length).toBe(0);
-      expect(vm.updateCharacter).toHaveBeenCalledTimes(2);
+      expect(vm.updateCharacter).toHaveBeenCalledTimes(4);
     });
 
     it('casts ESS and STA spells, deducting Cast Tier * 2 and rolling Universal Magnitude Nd10 dice', async () => {
@@ -2157,18 +2167,25 @@ describe('CharacterSheetsView - Equipment Catalog & Inventory Logic', () => {
         expect(res2.diceFormula).toBe('2d10');
         expect(vm.selectedChar.current_stamina).toBe(26); // 30 - 4
 
-        // 3. Cast Tier 1 Ward/Heal spell (target 99%, always succeeds)
+        // 3. Reject casting Ward/Heal for characters lacking Druidic, Witchcraft, or Spiritual
         const wardSpell = {
           spell_id: 'sp_wrd',
           name: 'Vital Mending',
-          tradition: 'Arcane',
+          tradition: 'Spiritual',
           default_tier: 1,
           category: 'ward_heal',
         };
+        const blockedWard = await vm.castGrimoireSpell(wardSpell);
+        expect(blockedWard).toBeNull();
+        expect(vm.errorMessage).toMatch(/Druidic, Witchcraft, or Spiritual/i);
+
+        // Once the character has Spiritual magic, Ward/Heal succeeds (target 99%, always succeeds)
+        vm.selectedChar.skills.push({ name: 'Spiritual', level: 1 });
         const resWard = await vm.castGrimoireSpell(wardSpell);
         expect(resWard).not.toBeNull();
         expect(resWard.targetPct).toBe(99);
         expect(resWard.success).toBe(true);
+        expect(resWard.summary).toMatch(/Restore 1d10 STA/i);
 
         // 4. Reject when ESS is insufficient
         vm.selectedChar.current_ess = 2;
@@ -2612,6 +2629,44 @@ describe('CharacterSheetsView - Equipment Catalog & Inventory Logic', () => {
 
       // Non-weapon maintains its own notes
       expect(traits[2].text()).toBe('— 50 ft');
+    });
+
+    it('hides the Ward / Heal category option for characters without Druidic, Witchcraft, or Spiritual magic and shows it when present', async () => {
+      setActivePinia(createPinia());
+      const wrapper = mount(CharacterSheetsView, {
+        global: {
+          stubs: { ImageBrowserModal: true },
+        },
+      });
+      await flushPromises();
+
+      // Arcane-only caster: Ward / Heal option MUST NOT appear
+      wrapper.vm.selectedChar = wrapper.vm.normalizeCharacterData({
+        id: 50,
+        name: 'Pure Wizard',
+        skills: [{ name: 'Arcane', level: 3 }],
+        grimoire: [{ spell_id: 's1', name: 'Bolt', tradition: 'Arcane', category: 'strike', default_tier: 1 }],
+      });
+      await wrapper.vm.$nextTick();
+
+      let options = wrapper.findAll('.spell-category-select option').map((o) => o.attributes('value'));
+      expect(options).toEqual(['strike', 'blast', 'hex_summon']);
+      expect(options).not.toContain('ward_heal');
+
+      // Druid / Witch / Spiritual caster: Ward / Heal option MUST appear
+      for (const trad of ['Druidic', 'Witchcraft', 'Spiritual']) {
+        wrapper.vm.selectedChar = wrapper.vm.normalizeCharacterData({
+          id: 51,
+          name: `${trad} Caster`,
+          skills: [{ name: trad, level: 2 }],
+          grimoire: [{ spell_id: 's2', name: 'Mend', tradition: trad, category: 'ward_heal', default_tier: 1 }],
+        });
+        await wrapper.vm.$nextTick();
+        options = wrapper.findAll('.spell-category-select option').map((o) => o.attributes('value'));
+        expect(options).toContain('ward_heal');
+      }
+
+      wrapper.unmount();
     });
   });
 

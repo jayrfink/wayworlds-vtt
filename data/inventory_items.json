@@ -256,5 +256,13 @@
     "weight_lbs": 1,
     "properties": "Liquid Storage/Carry",
     "cost": 2
+  },
+  {
+    "name": "Maul",
+    "category": "Weapon",
+    "weight_lbs": 2.2,
+    "properties": "Crushing",
+    "damage_dice": "3d10",
+    "cost": 5
   }
 ]

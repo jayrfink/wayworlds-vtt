@@ -12,14 +12,14 @@
   },
   {
     "spell_id": "sp_arcane_aegis",
-    "name": "Aegis Shield",
+    "name": "Aegis Barrier",
     "tradition": "Arcane",
-    "category": "ward_heal",
+    "category": "hex_summon",
     "default_tier": 1,
     "cost": 2,
     "fuel": "ess",
-    "range_area": "Self / 1 Round",
-    "description": "Conjures a translucent crystalline ward absorbing 10 Temp Ward STA or granting -2 DR against incoming blows."
+    "range_area": "30 ft / 10 ft Line",
+    "description": "Conjures a shimmering wall of raw force that impedes incoming foes (-10% enemy attack penalty; does not heal)."
   },
   {
     "spell_id": "sp_arcane_fireball",
@@ -45,14 +45,14 @@
   },
   {
     "spell_id": "sp_blood_siphon",
-    "name": "Sanguine Siphon",
+    "name": "Crimson Shackle",
     "tradition": "Blood",
-    "category": "ward_heal",
+    "category": "hex_summon",
     "default_tier": 1,
     "cost": 2,
     "fuel": "sta",
-    "range_area": "Touch / Melee",
-    "description": "Extracts vital essence from living tissue to restore 1d10 STA to the caster or a willing ally."
+    "range_area": "30 ft / Single Target",
+    "description": "Binds a foe in hardened crimson tendrils, imposing a -10% Penalty on their checks for 1 Round (does not heal)."
   },
   {
     "spell_id": "sp_shadow_step",
@@ -69,12 +69,12 @@
     "spell_id": "sp_shadow_veil",
     "name": "Shroud of Gloam",
     "tradition": "Shadow",
-    "category": "ward_heal",
+    "category": "hex_summon",
     "default_tier": 1,
     "cost": 2,
     "fuel": "ess",
-    "range_area": "Self or 10 ft Area",
-    "description": "Cloaks the target in supernatural shadow, granting +10% Stealth & Defense and dark concealment."
+    "range_area": "30 ft / 10 ft Area",
+    "description": "Blankets foes in supernatural darkness, imposing a -10% Penalty on their checks for 1 Round (does not heal)."
   },
   {
     "spell_id": "sp_demonology_hellfire",
@@ -111,14 +111,14 @@
   },
   {
     "spell_id": "sp_necro_bone_armor",
-    "name": "Bone Armor",
+    "name": "Bone Snare",
     "tradition": "Necromancy",
-    "category": "ward_heal",
+    "category": "hex_summon",
     "default_tier": 1,
     "cost": 2,
     "fuel": "ess",
-    "range_area": "Self / 1 Round",
-    "description": "Pulls skeletal shards from earth or graves to form interlocking plates granting 10 Temp Ward STA."
+    "range_area": "30 ft / 10 ft Area",
+    "description": "Pulls skeletal hands from earth or graves to grasp and hinder nearby foes (-10% Penalty; does not heal)."
   },
   {
     "spell_id": "sp_eldritch_tendril",
@@ -165,6 +165,17 @@
     "description": "Invokes divine or ancestral light to scourge corruption dealing 2d10 radiant damage."
   },
   {
+    "spell_id": "sp_spiritual_mend",
+    "name": "Spirit Mend",
+    "tradition": "Spiritual",
+    "category": "ward_heal",
+    "default_tier": 1,
+    "cost": 2,
+    "fuel": "ess",
+    "range_area": "Touch / 1 Target",
+    "description": "Channels sacred ancestral grace to restore 1d10 STA or raise a 10 Temp Ward STA sanctuary."
+  },
+  {
     "spell_id": "sp_ki_iron_palm",
     "name": "Iron Palm Strike",
     "tradition": "Ki",
@@ -177,25 +188,25 @@
   },
   {
     "spell_id": "sp_ki_deflection",
-    "name": "Deflecting Stance",
+    "name": "Pressure Point Disruption",
     "tradition": "Ki",
-    "category": "ward_heal",
+    "category": "hex_summon",
     "default_tier": 1,
     "cost": 2,
     "fuel": "ess",
-    "range_area": "Self / 1 Round",
-    "description": "Flowing posture that parries kinetic forces, granting +10% Defense and -2 incoming damage DR."
+    "range_area": "Melee / 1 Round",
+    "description": "Precision strike to an enemy's stance that imposes a -10% Penalty or knocks them Prone (does not heal)."
   },
   {
     "spell_id": "sp_warg_predator",
-    "name": "Predator's Surge",
+    "name": "Predator's Howl",
     "tradition": "Warg",
-    "category": "ward_heal",
+    "category": "hex_summon",
     "default_tier": 1,
     "cost": 2,
     "fuel": "sta",
-    "range_area": "Self / 1 Round",
-    "description": "Awakens the primal beast spirit within, granting 10 Temp Ward STA and +10% Melee accuracy."
+    "range_area": "30 ft / 1 Round",
+    "description": "Unleashes a primal beast-bonded roar that rattles foes, inflicting a -10% Penalty for 1 Round (does not heal)."
   },
   {
     "spell_id": "sp_witchcraft_evil_eye",
@@ -207,5 +218,16 @@
     "fuel": "ess",
     "range_area": "60 ft / Single Target",
     "description": "Fixes a malevolent gaze upon an enemy, imposing a -10% Penalty on all their checks for 1 Round."
+  },
+  {
+    "spell_id": "sp_witchcraft_poultice",
+    "name": "Hearth Charm",
+    "tradition": "Witchcraft",
+    "category": "ward_heal",
+    "default_tier": 1,
+    "cost": 2,
+    "fuel": "ess",
+    "range_area": "Touch / 1 Target",
+    "description": "Weaves a protective folk charm and herbal balm that restores 1d10 STA or grants 10 Temp Ward STA."
   }
 ]

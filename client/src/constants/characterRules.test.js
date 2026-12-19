@@ -5,6 +5,9 @@ import {
   getLineageBaselineStats,
   OFFICIAL_SKILLS,
   MAGIC_TRADITIONS,
+  WARD_HEAL_TRADITIONS,
+  isWardHealTradition,
+  canCharacterUseWardHeal,
   UNIVERSAL_MAGNITUDE_TABLE,
   calcCharacterTier,
   calcCastCost,
@@ -245,6 +248,36 @@ describe('Wayworlds Character Tier, Universal Magnitude, & Tradecraft Forge Rule
     const t4Blast = getMagnitudeEntry(4, 'blast');
     expect(t4Blast.cost).toBe(8);
     expect(t4Blast.dice).toBe('4d10');
+  });
+
+  it('restricts Ward/Heal to Druidic, Witchcraft, and Spiritual and forbids healing on all other spell categories', () => {
+    expect(WARD_HEAL_TRADITIONS).toEqual(['Druidic', 'Witchcraft', 'Spiritual']);
+
+    for (const allowed of ['Druidic', 'Witchcraft', 'Spiritual', 'druidic', 'WITCHCRAFT']) {
+      expect(isWardHealTradition(allowed)).toBe(true);
+      expect(canCharacterUseWardHeal({ skills: [{ name: allowed, level: 1 }] })).toBe(true);
+    }
+
+    for (const disallowed of ['Arcane', 'Blood', 'Shadow', 'Demonology', 'Necromancy', 'Eldritch', 'Ki', 'Warg', 'Melee Weapons']) {
+      expect(isWardHealTradition(disallowed)).toBe(false);
+      expect(canCharacterUseWardHeal({ skills: [{ name: disallowed, level: 3 }] })).toBe(false);
+    }
+
+    expect(canCharacterUseWardHeal({ skills: [{ name: 'Druidic', level: 0 }] })).toBe(false);
+    expect(canCharacterUseWardHeal({ skills: [] })).toBe(false);
+    expect(canCharacterUseWardHeal(null)).toBe(false);
+
+    // Only ward_heal has healing/restoration magnitude; strike, blast, and hex_summon never heal
+    for (let tier = 0; tier <= 6; tier++) {
+      const wardMag = getMagnitudeEntry(tier, 'ward_heal');
+      expect(wardMag.summary).toMatch(/Restore|Restoration/i);
+
+      for (const nonHealCat of ['strike', 'blast', 'hex_summon']) {
+        const mag = getMagnitudeEntry(tier, nonHealCat);
+        expect(mag.flatHeal).toBeUndefined();
+        expect(mag.summary).not.toMatch(/Restore|Restoration|Heal/i);
+      }
+    }
   });
 
   it('identifies Magic/Ki traditions fuel (ESS vs STA) and target percentages', () => {

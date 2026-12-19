@@ -304,7 +304,7 @@ Whenever a PC has `Lvl 1+` in any Magic, Power, or Ki Tradition, their movable C
   * `name`: Player-authored title (e.g., *"Grimnir's Rime-Lance"*, *"Stormlord's Thunder Palm"*, *"Shadow-Step Ambush"*)
   * `tradition`: Linked Tradition skill (e.g., `"Arcane"`, `"Ki"`, `"Blood"`)
   * `default_tier`: Selected Cast Tier (`0` to `Skill Level`, adjustable via an inline Tier dial before clicking Cast)
-  * `category`: `"strike"`, `"blast"`, `"ward_heal"`, or `"hex_summon"`
+  * `category`: `"strike"`, `"blast"`, `"ward_heal"` (restricted to characters with **Druidic**, **Witchcraft**, or **Spiritual** magic; only `ward_heal` spells can heal characters), or `"hex_summon"`
   * `range_area`: Range/radius in feet (e.g., `"60 ft / Single Target"` or `"10 ft Burst"`)
   * `description`: Player's custom flavor text and secondary condition notes
 * **One-Click VTT Execution:** Clicking **[Cast / Channel]** on a Grimoire row automatically deducts `Cast Tier * 2` from the character's `ess_current` (or `hp_current` for Blood Magic), rolls `d100` against their Tradition Target `%` (Ward / Heal spells always succeed with Target `%` set to `99%`), and rolls the corresponding `Nd10` effect into the VTT combat log.
@@ -351,7 +351,7 @@ To maintain tactical grit and unify item creation with player skills, Wayworlds 
 
 * **Restricted Healing Sources:** Stamina (`STA`) recovery is restricted to dedicated **Spiritual / Druidic / Witchcraft** restoration effects, **Herbalism Kits**, and **Battle Medic Binding Kits**.
 * **Permitted Healing Methods (Current Build):**
-  1. **Magical Restoration:** Channeled via *Spiritual*, *Druidic*, or *Witchcraft* traditions using the Ward / Restoration column of the Universal Magnitude Table (or Necromancy life-drain).
+  1. **Magical Restoration:** Exclusively channeled via *Spiritual*, *Druidic*, or *Witchcraft* traditions using the **Ward / Heal** (`ward_heal`) category of the Universal Magnitude Table. Characters without Druidic, Witchcraft, or Spiritual magic cannot select or cast `Ward / Heal` spells, and no spell outside `Ward / Heal` can heal characters.
   2. **Herbalism Kits (`3 lbs`):** Requires a successful *Herbalism & Medicine* skill check using poultices and salves during a short rest (10 minutes) to recover `2d10 STA` and purge `Poisoned` or `Diseased` conditions.
   3. **Battle Medic Binding Kits (`2 lbs`):** Fast tactical field kits usable in combat (1 of the character's 2 actions within `5 ft`, *Herbalism & Medicine* check) to stop `Bleeding` and immediately bind wounds for `1d10 + Skill Level STA` (usable once per character per combat encounter).
   *(Note: Healing Potions and Essence Potions are reserved for a future specification update).*
@@ -486,7 +486,7 @@ The VTT's built-in Adversary Spawner enforces these default mathematical bounds 
 | **2. Blood** | `1/2 WIL` | **Stamina (`STA`)** | *Hemocraft & Sacrifice:* **Bypasses `ESS`—burns the caster's `STA` directly!** Can also drain `STA` from willing sacrifices or freshly slain foes within `10 ft` to fuel blood spirits/crimson blades. |
 | **3. Shadow** | `1/2 DEX` or `INT` | **Essence (`ESS`)** | *Shades & Possession:* Shadow-stepping (teleporting up to `30 ft` between dim spaces), conjuring `Tier N` Shade tokens onto the map, blinding foes, or pinning targets via shadow-possession. |
 | **4. Demonology** | `1/2 HISTORY & RELIGION` | **Essence (`ESS`)** | *Demon Binding:* Summons bound `Tier N` Demon tokens onto the VTT or channels abyssal fire/chains. **Backlash Rule:** On a Fumble (`96–00`), the summoned demon breaks free and turns hostile! |
-| **5. Necromancy** | `1/2 HISTORY & RELIGION` | **Essence (`ESS`)** | *Undead Creation & Death-Craft:* Raises slain tokens within `30 ft` on the map as permanent/scene `Tier N` Skeletons or Wights; necrotic `Strike` spells heal the Necromancer for `50%` of damage dealt. |
+| **5. Necromancy** | `1/2 HISTORY & RELIGION` | **Essence (`ESS`)** | *Undead Creation & Death-Craft:* Raises slain tokens within `30 ft` on the map as permanent/scene `Tier N` Skeletons or Wights; channels necrotic decay and chilling strikes (cannot heal characters). |
 | **6. Druidic** | `1/2 WIL` | **Essence (`ESS`)** | *Nature Communion:* Direct interaction with flora, roots, stone, wind, weather, and beasts (not formal spellcasting). **Costs HALF `ESS` (rounded up) in natural outdoor terrain.** |
 | **7. Spiritual** | `1/2 PRE` or `WIL` | **Essence (`ESS`)** | *Spirit Favor:* Divine power bestowed by the favor of spirits (arguably not magic). Radiant smites, spirit-forged shields, restoration, and banishing Undead/Demons (`+1d10` bonus damage vs. Undead, Shades, and Demons). |
 | **8. Ki** | `1/2 DEX` or `STR` | **Essence (`ESS`)** | *Martial Arts, Ninja/Shinobi & Order of the Stormlord:* Foundational life-force channeled into special unarmed strikes, pressure-point paralysis, whirlwind weapon techniques, smoke/shadow clones, `20 ft+` wall-running/leaps, missile deflection, and lightning-infused blows. Max `ESS` can scale off `WIL` or `STA`. |

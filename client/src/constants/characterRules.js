@@ -422,61 +422,79 @@ export const MAGIC_TRADITIONS = [
   { name: 'Witchcraft', baseStat: 'int_or_per', baseStatLabel: 'INT or WIL', fuel: 'ess', description: 'Hexes, evil-eye curses, fate-twisting, poultices/brews, and folk charms.' },
 ];
 
+export const WARD_HEAL_TRADITIONS = ['Druidic', 'Witchcraft', 'Spiritual'];
+
+export function isWardHealTradition(traditionName) {
+  if (!traditionName) return false;
+  const lower = String(traditionName).trim().toLowerCase();
+  return WARD_HEAL_TRADITIONS.some((t) => t.toLowerCase() === lower);
+}
+
+export function canCharacterUseWardHeal(char) {
+  if (!char) return false;
+  const skills = Array.isArray(char.skills) ? char.skills : [];
+  return skills.some((s) => {
+    if (!s || !s.name) return false;
+    const level = s.level === undefined ? 1 : Number(s.level);
+    return level > 0 && isWardHealTradition(s.name);
+  });
+}
+
 export const UNIVERSAL_MAGNITUDE_TABLE = [
   {
     tier: 0,
     cost: 0,
     strike: { dice: '1d10/2', count: 1, sides: 10, divisor: 2, summary: 'Single Target (Up to 60 ft)' },
-    blast_heal: { dice: '1d10/2', count: 1, sides: 10, divisor: 2, flatHeal: 5, summary: '5 ft Burst OR Restore 5 STA' },
-    ward_buff: { dice: '1d10/2', count: 1, sides: 10, divisor: 2, summary: '+5% Skill/Defense OR 5 Temp Ward STA' },
+    blast_heal: { dice: '1d10/2', count: 1, sides: 10, divisor: 2, summary: '5 ft Burst / Cleave (Area Damage)' },
+    ward_buff: { dice: '1d10/2', count: 1, sides: 10, divisor: 2, flatHeal: 5, summary: '+5% Skill/Defense OR 5 Temp Ward STA OR Restore 5 STA' },
     hex_summon: { dice: '1d10/2', count: 1, sides: 10, divisor: 2, summary: '-5% Penalty (1 Round) OR Minor Illusion' },
   },
   {
     tier: 1,
     cost: 2,
     strike: { dice: '2d10', count: 2, sides: 10, summary: 'Single Target (Up to 60 ft)' },
-    blast_heal: { dice: '1d10', count: 1, sides: 10, summary: '10 ft Burst OR Restore 1d10 STA' },
-    ward_buff: { dice: '1d10', count: 1, sides: 10, summary: '-2 DR/die OR 10 Temp Ward STA OR +10% Skill' },
+    blast_heal: { dice: '1d10', count: 1, sides: 10, summary: '10 ft Burst / Cleave (Area Damage)' },
+    ward_buff: { dice: '1d10', count: 1, sides: 10, summary: '-2 DR/die OR 10 Temp Ward STA OR Restore 1d10 STA' },
     hex_summon: { dice: '1d10', count: 1, sides: 10, summary: '-10% Penalty / Prone OR Tier 1 Thrall/Beast' },
   },
   {
     tier: 2,
     cost: 4,
     strike: { dice: '3d10', count: 3, sides: 10, summary: 'Single Target (Up to 90 ft)' },
-    blast_heal: { dice: '2d10', count: 2, sides: 10, summary: '15 ft Cone/Burst OR Restore 2d10 STA' },
-    ward_buff: { dice: '2d10', count: 2, sides: 10, summary: 'Half Damage (1 Type) OR 15 Temp Ward STA' },
+    blast_heal: { dice: '2d10', count: 2, sides: 10, summary: '15 ft Cone / Burst (Area Damage)' },
+    ward_buff: { dice: '2d10', count: 2, sides: 10, summary: 'Half Damage (1 Type) OR 15 Temp Ward STA OR Restore 2d10 STA' },
     hex_summon: { dice: '2d10', count: 2, sides: 10, summary: '-15% Penalty / Pinned OR Tier 2 Thrall/Beast' },
   },
   {
     tier: 3,
     cost: 6,
     strike: { dice: '4d10', count: 4, sides: 10, summary: 'Single Target (Up to 120 ft)' },
-    blast_heal: { dice: '3d10', count: 3, sides: 10, summary: '20 ft Sphere / 30 ft Line OR Restore 3d10 STA' },
-    ward_buff: { dice: '3d10', count: 3, sides: 10, summary: 'Half Physical/Elemental OR 20 Temp Ward STA' },
+    blast_heal: { dice: '3d10', count: 3, sides: 10, summary: '20 ft Sphere / 30 ft Line (Area Damage)' },
+    ward_buff: { dice: '3d10', count: 3, sides: 10, summary: 'Half Physical/Elemental OR 20 Temp Ward STA OR Restore 3d10 STA' },
     hex_summon: { dice: '3d10', count: 3, sides: 10, summary: 'Blinded / Stunned (1 Rd) OR Tier 3 Thrall/Beast' },
   },
   {
     tier: 4,
     cost: 8,
     strike: { dice: '5d10', count: 5, sides: 10, summary: 'Single Target (Up to 150 ft)' },
-    blast_heal: { dice: '4d10', count: 4, sides: 10, summary: '25 ft Sphere OR Restore 4d10 STA (Allies)' },
-    ward_buff: { dice: '4d10', count: 4, sides: 10, summary: '25 Temp Ward STA + +15% Attack/Defense' },
+    blast_heal: { dice: '4d10', count: 4, sides: 10, summary: '25 ft Sphere (Area Damage)' },
+    ward_buff: { dice: '4d10', count: 4, sides: 10, summary: '25 Temp Ward STA OR Restore 4d10 STA (Allies)' },
     hex_summon: { dice: '4d10', count: 4, sides: 10, summary: 'Paralyzed / Dominated OR Tier 4 Demon/Undead' },
   },
   {
     tier: 5,
     cost: 10,
     strike: { dice: '6d10', count: 6, sides: 10, summary: 'Single Target (Up to 240 ft)' },
-    blast_heal: { dice: '5d10', count: 5, sides: 10, summary: '30 ft Sphere OR Restore 5d10 STA (Allies)' },
-    ward_buff: { dice: '5d10', count: 5, sides: 10, summary: '30 Temp Ward STA + Flight / Ethereal Form' },
+    blast_heal: { dice: '5d10', count: 5, sides: 10, summary: '30 ft Sphere (Area Damage)' },
+    ward_buff: { dice: '5d10', count: 5, sides: 10, summary: '30 Temp Ward STA OR Restore 5d10 STA (Allies)' },
     hex_summon: { dice: '5d10', count: 5, sides: 10, summary: 'Mass Hex (20 ft) OR Tier 4 Pack / Greater Fiend' },
   },
   {
     tier: 6,
     cost: 12,
     strike: { dice: '8d10', count: 8, sides: 10, summary: 'Cataclysmic Lance (Up to 300 ft)' },
-    blast_heal: { dice: '6d10', count: 6, sides: 10, summary: '40 ft Cataclysm OR Full Party Restoration (6d10)' },
-    ward_buff: { dice: '6d10', count: 6, sides: 10, summary: '40 Temp Ward STA + Total Damage Immunity (1 Rd)' },
+    blast_heal: { dice: '6d10', count: 6, sides: 10, summary: '40 ft Cataclysm (Area Damage)' },
+    ward_buff: { dice: '6d10', count: 6, sides: 10, summary: '40 Temp Ward STA OR Full Party Restoration (6d10 STA)' },
     hex_summon: { dice: '6d10', count: 6, sides: 10, summary: 'Soul-Bind / Banishment OR Tier 5 Apex Entity' },
   },
 ];
@@ -526,8 +544,8 @@ export function getMagnitudeEntry(castTier = 0, category = 'strike') {
   const clamped = Math.max(0, Math.min(6, Number(castTier) || 0));
   const row = UNIVERSAL_MAGNITUDE_TABLE[clamped] || UNIVERSAL_MAGNITUDE_TABLE[0];
   let catKey = category;
-  if (category === 'blast' || category === 'heal') catKey = 'blast_heal';
-  else if (category === 'ward' || category === 'buff') catKey = 'ward_buff';
+  if (category === 'blast') catKey = 'blast_heal';
+  else if (category === 'ward_heal' || category === 'ward' || category === 'heal' || category === 'buff') catKey = 'ward_buff';
   else if (category === 'hex' || category === 'summon') catKey = 'hex_summon';
   else if (!['strike', 'blast_heal', 'ward_buff', 'hex_summon'].includes(category)) {
     catKey = 'strike';

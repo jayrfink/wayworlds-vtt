@@ -29,6 +29,17 @@ const PSA_MAP = {
   Theurgy: 'Theurgy',
 };
 const VALID_PSAS = ['Martial', 'Mystic', 'Theurgy', 'Combat', 'Magic', 'Military', 'Technological', 'Biosocial'];
+const WARD_HEAL_TRADITIONS = new Set(['druidic', 'witchcraft', 'spiritual']);
+
+function hasWardHealTradition(skillsInput) {
+  const list = Array.isArray(skillsInput) ? skillsInput : safeJsonParse(skillsInput, []);
+  if (!Array.isArray(list)) return false;
+  return list.some((s) => {
+    if (!s || !s.name) return false;
+    const level = s.level === undefined ? 1 : Number(s.level);
+    return level > 0 && WARD_HEAL_TRADITIONS.has(String(s.name).trim().toLowerCase());
+  });
+}
 
 function formatCharacterSheet(row) {
   if (!row) return null;
@@ -206,6 +217,16 @@ export function createCharacterRouter(db, io) {
       const perVal = clampStat(per, 50, 1, 200);
       const ldrVal = clampStat(ldr, 50, 1, 200);
 
+      const parsedSkills = Array.isArray(skills) ? skills : safeJsonParse(skills, []);
+      const parsedGrimoire = Array.isArray(grimoire) ? grimoire : safeJsonParse(grimoire, []);
+      if (
+        Array.isArray(parsedGrimoire) &&
+        parsedGrimoire.some((sp) => sp && sp.category === 'ward_heal') &&
+        !hasWardHealTradition(parsedSkills)
+      ) {
+        return res.status(400).json({ error: 'Only characters with Druidic, Witchcraft, or Spiritual magic can have Ward / Heal spells' });
+      }
+
       const racialAbilitiesStr = typeof racial_abilities === 'string' ? racial_abilities : JSON.stringify(racial_abilities);
       const skillsStr = typeof skills === 'string' ? skills : JSON.stringify(skills);
       const inventoryStr = typeof inventory === 'string' ? inventory : JSON.stringify(inventory);
@@ -351,10 +372,25 @@ export function createCharacterRouter(db, io) {
       const perVal = clampStat(per, existing.per, 1, 200);
       const ldrVal = clampStat(ldr, existing.ldr, 1, 200);
 
+      const parsedSkills = Array.isArray(skills) ? skills : safeJsonParse(skills, []);
+      let effectiveGrimoire = Array.isArray(grimoire) ? grimoire : safeJsonParse(grimoire, []);
+      if (
+        Array.isArray(effectiveGrimoire) &&
+        effectiveGrimoire.some((sp) => sp && sp.category === 'ward_heal') &&
+        !hasWardHealTradition(parsedSkills)
+      ) {
+        if (req.body.grimoire !== undefined) {
+          return res.status(400).json({ error: 'Only characters with Druidic, Witchcraft, or Spiritual magic can have Ward / Heal spells' });
+        }
+        effectiveGrimoire = effectiveGrimoire.map((sp) =>
+          sp && sp.category === 'ward_heal' ? { ...sp, category: 'strike' } : sp
+        );
+      }
+
       const racialAbilitiesStr = typeof racial_abilities === 'string' ? racial_abilities : JSON.stringify(racial_abilities);
       const skillsStr = typeof skills === 'string' ? skills : JSON.stringify(skills);
       const inventoryStr = typeof inventory === 'string' ? inventory : JSON.stringify(inventory);
-      const grimoireStr = typeof grimoire === 'string' ? grimoire : JSON.stringify(grimoire);
+      const grimoireStr = JSON.stringify(effectiveGrimoire);
       const colorThemeStr = req.body.color_theme !== undefined
         ? (typeof req.body.color_theme === 'string' ? req.body.color_theme.trim() : '')
         : (existing.color_theme || '');

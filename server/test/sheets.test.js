@@ -781,6 +781,7 @@ describe('Sheets API & Socket.io', () => {
       const createRes = await agent.post('/api/characters').send({
         name: 'Vaelen',
         race: 'Dawn Elf',
+        skills: [{ name: 'Arcane', level: 2 }, { name: 'Druidic', level: 3 }],
         grimoire: initialGrimoire,
       });
       expect(createRes.status).toBe(201);
@@ -789,13 +790,13 @@ describe('Sheets API & Socket.io', () => {
       const updatedGrimoire = [
         ...initialGrimoire,
         {
-          spell_id: 'sp_ki_2',
-          name: 'Flowing River Counter',
-          tradition: 'Ki',
+          spell_id: 'sp_druid_2',
+          name: 'Verdant Ward',
+          tradition: 'Druidic',
           default_tier: 3,
           category: 'ward_heal',
           range_area: 'Self',
-          description: 'Redirects incoming kinetic force.',
+          description: 'Weaves living bark and restorative sap.',
         },
       ];
 
@@ -895,6 +896,63 @@ describe('Sheets API & Socket.io', () => {
       } finally {
         toSpy.mockRestore();
         exceptSpy.mockRestore();
+      }
+    });
+
+    it('rejects ward_heal grimoire entries unless the character has Druidic, Witchcraft, or Spiritual magic', async () => {
+      const agent = request.agent(app);
+      await agent.post('/api/auth/register').send({ username: 'healercheck', password: 'password123' });
+      await agent.post('/api/auth/login').send({ username: 'healercheck', password: 'password123' });
+
+      const wardSpell = {
+        spell_id: 'sp_heal_1',
+        name: 'Mend Wounds',
+        tradition: 'Druidic',
+        default_tier: 1,
+        category: 'ward_heal',
+      };
+
+      // Reject POST without Druidic, Witchcraft, or Spiritual
+      const badCreate = await agent.post('/api/characters').send({
+        name: 'Arcane Only',
+        race: 'Dawn Elf',
+        skills: [{ name: 'Arcane', level: 3 }],
+        grimoire: [wardSpell],
+      });
+      expect(badCreate.status).toBe(400);
+      expect(badCreate.body.error).toMatch(/Druidic, Witchcraft, or Spiritual/i);
+
+      // Create valid character without healing magic, then reject PUT adding ward_heal
+      const okCreate = await agent.post('/api/characters').send({
+        name: 'Shadow Rogue',
+        race: 'Mixlander',
+        skills: [{ name: 'Shadow', level: 2 }],
+        grimoire: [{ spell_id: 'sp_s1', name: 'Umbral Bolt', tradition: 'Shadow', default_tier: 1, category: 'strike' }],
+      });
+      expect(okCreate.status).toBe(201);
+
+      const badPut = await agent.put(`/api/characters/${okCreate.body.id}`).send({
+        grimoire: [wardSpell],
+      });
+      expect(badPut.status).toBe(400);
+
+      // Allowed for each of Druidic, Witchcraft, Spiritual
+      for (const trad of ['Druidic', 'Witchcraft', 'Spiritual']) {
+        const allowRes = await agent.post('/api/characters').send({
+          name: `${trad} Hero`,
+          race: 'Dawn Elf',
+          skills: [{ name: trad, level: 1 }],
+          grimoire: [{ ...wardSpell, tradition: trad }],
+        });
+        expect(allowRes.status).toBe(201);
+        expect(allowRes.body.grimoire[0].category).toBe('ward_heal');
+
+        // Removing the healing tradition without sending grimoire downgrades ward_heal to strike
+        const dropTrad = await agent.put(`/api/characters/${allowRes.body.id}`).send({
+          skills: [{ name: 'Melee Weapons', level: 2 }],
+        });
+        expect(dropTrad.status).toBe(200);
+        expect(dropTrad.body.grimoire[0].category).toBe('strike');
       }
     });
   });

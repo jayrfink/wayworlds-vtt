@@ -982,7 +982,7 @@
                 >
                   <option value="strike">Strike</option>
                   <option value="blast">Blast / Cleave</option>
-                  <option value="ward_heal">Ward / Heal</option>
+                  <option v-if="canSelectedCharUseWardHeal" value="ward_heal">Ward / Heal</option>
                   <option value="hex_summon">Hex / Control</option>
                 </select>
                 <div class="spell-dial-group" :title="'Cast Tier (0–' + getMaxCastTierForSpell(spell) + ')'">
@@ -1641,6 +1641,7 @@ import {
   OFFICIAL_SKILLS,
   MAGIC_TRADITIONS,
   UNIVERSAL_MAGNITUDE_TABLE,
+  canCharacterUseWardHeal,
   calcCharacterTier,
   calcCastCost,
   getMagnitudeEntry,
@@ -1943,6 +1944,9 @@ export default {
     },
     characterTier() {
       return this.getCharTier(this.selectedChar);
+    },
+    canSelectedCharUseWardHeal() {
+      return canCharacterUseWardHeal(this.selectedChar);
     },
     characterTradecraftRank() {
       return getCharacterTradecraftRank(this.selectedChar, this.forgeForm?.required_tradecraft || null);
@@ -2619,6 +2623,9 @@ export default {
       if (!this.selectedChar || !this.selectedChar.id) return;
       this.errorMessage = '';
       try {
+        if (typeof this.sanitizeGrimoireForChar === 'function') {
+          this.sanitizeGrimoireForChar(this.selectedChar);
+        }
         if (this.selectedChar.max_stamina !== undefined) {
           this.selectedChar.sta = this.selectedChar.max_stamina;
         }
@@ -3314,6 +3321,24 @@ export default {
       this.selectedChar.notes = JSON.stringify(this.selectedChar.note_panels);
       this.updateCharacter();
     },
+    sanitizeGrimoireForChar(char) {
+      if (!char || !Array.isArray(char.grimoire)) return false;
+      if (canCharacterUseWardHeal(char)) return false;
+      let changed = false;
+      for (const sp of char.grimoire) {
+        if (sp && sp.category === 'ward_heal') {
+          sp.category = 'strike';
+          changed = true;
+        }
+      }
+      if (changed && char.racial_abilities && typeof char.racial_abilities === 'object') {
+        char.racial_abilities = {
+          ...char.racial_abilities,
+          grimoire: [...char.grimoire],
+        };
+      }
+      return changed;
+    },
     addGrimoireEntry(customEntry = null) {
       if (!this.selectedChar) return;
       if (!Array.isArray(this.selectedChar.grimoire)) {
@@ -3325,6 +3350,10 @@ export default {
       );
       const defaultTradition = customEntry?.tradition || firstTradSkill?.name || 'Arcane';
       const maxTier = this.getMaxCastTierForTradition(defaultTradition);
+      const requestedCategory = customEntry?.category || 'strike';
+      const safeCategory = (requestedCategory === 'ward_heal' && !canCharacterUseWardHeal(this.selectedChar))
+        ? 'strike'
+        : requestedCategory;
       const entry = {
         spell_id: customEntry?.spell_id || `sp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         name: customEntry?.name || 'New Spell / Technique',
@@ -3332,7 +3361,7 @@ export default {
         default_tier: customEntry?.default_tier !== undefined
           ? Math.max(0, Math.min(maxTier, Number(customEntry.default_tier) || 0))
           : Math.min(1, maxTier),
-        category: customEntry?.category || 'strike',
+        category: safeCategory,
         range_area: customEntry?.range_area || '60 ft / Single Target',
         description: customEntry?.description || '',
       };
@@ -3401,6 +3430,9 @@ export default {
       if (!Array.isArray(this.selectedChar.grimoire)) {
         this.selectedChar.grimoire = [];
       }
+      if (typeof this.sanitizeGrimoireForChar === 'function') {
+        this.sanitizeGrimoireForChar(this.selectedChar);
+      }
       if (!this.selectedChar.racial_abilities || typeof this.selectedChar.racial_abilities !== 'object') {
         this.selectedChar.racial_abilities = {};
       }
@@ -3457,6 +3489,10 @@ export default {
     async castGrimoireSpell(spell) {
       if (!this.selectedChar || !spell) return null;
       this.errorMessage = '';
+      if (spell.category === 'ward_heal' && !canCharacterUseWardHeal(this.selectedChar)) {
+        this.errorMessage = 'Only characters with Druidic, Witchcraft, or Spiritual magic can cast Ward / Heal spells.';
+        return null;
+      }
       this.clampSpellTier(spell);
       const castTier = Number(spell.default_tier ?? 0);
       const cost = calcCastCost(castTier);

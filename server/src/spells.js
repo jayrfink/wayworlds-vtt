@@ -23,6 +23,7 @@ export const VALID_TRADITIONS = [
 ];
 
 export const VALID_CATEGORIES = ['strike', 'blast', 'ward_heal', 'hex_summon'];
+export const WARD_HEAL_TRADITIONS = ['Druidic', 'Witchcraft', 'Spiritual'];
 
 export function createSpellsRouter(db, io, customPath = null) {
   const router = Router();
@@ -84,6 +85,9 @@ export function createSpellsRouter(db, io, customPath = null) {
       ) || 'Arcane';
 
       const normCategory = VALID_CATEGORIES.includes(category) ? category : 'strike';
+      if (normCategory === 'ward_heal' && !WARD_HEAL_TRADITIONS.includes(normTradition)) {
+        return res.status(400).json({ error: 'Ward / Heal spells are restricted to Druidic, Witchcraft, and Spiritual traditions' });
+      }
       const tierNum = Math.max(0, Math.min(6, parseInt(default_tier, 10) || 0));
       const fuelType = (normTradition === 'Blood' || normTradition === 'Warg') ? 'sta' : (fuel === 'sta' ? 'sta' : 'ess');
       const calculatedCost = Number.isFinite(Number(cost)) ? Number(cost) : tierNum * 2;
@@ -140,14 +144,19 @@ export function createSpellsRouter(db, io, customPath = null) {
         spells[idx].name = name.trim();
       }
 
-      if (tradition) {
-        const norm = VALID_TRADITIONS.find(t => t.toLowerCase() === String(tradition).toLowerCase());
-        if (norm) spells[idx].tradition = norm;
+      const nextTradition = tradition
+        ? (VALID_TRADITIONS.find(t => t.toLowerCase() === String(tradition).toLowerCase()) || spells[idx].tradition)
+        : spells[idx].tradition;
+      const nextCategory = (category && VALID_CATEGORIES.includes(category))
+        ? category
+        : spells[idx].category;
+
+      if (nextCategory === 'ward_heal' && !WARD_HEAL_TRADITIONS.includes(nextTradition)) {
+        return res.status(400).json({ error: 'Ward / Heal spells are restricted to Druidic, Witchcraft, and Spiritual traditions' });
       }
 
-      if (category && VALID_CATEGORIES.includes(category)) {
-        spells[idx].category = category;
-      }
+      spells[idx].tradition = nextTradition;
+      spells[idx].category = nextCategory;
 
       if (default_tier !== undefined) {
         spells[idx].default_tier = Math.max(0, Math.min(6, parseInt(default_tier, 10) || 0));

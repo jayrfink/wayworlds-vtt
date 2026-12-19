@@ -822,6 +822,9 @@
             <p>
               <strong>Universal Casting Cost:</strong> <code>Cast Tier &times; 2</code> (paid from <strong>ESS</strong> for Magic/Ki traditions, or directly from <strong>STA</strong> for Blood &amp; Warg). Tier 0 powers (Cantrips &amp; Techniques) cost <strong>0 fuel</strong>.
             </p>
+            <p>
+              <strong>Ward / Heal Restriction:</strong> Only characters with <em>Druidic</em>, <em>Witchcraft</em>, or <em>Spiritual</em> magic may take <strong>Ward / Heal</strong> spells, and no spell outside <strong>Ward / Heal</strong> can heal characters.
+            </p>
           </div>
           <div class="table-responsive">
             <table class="ref-table magnitude-table">
@@ -962,7 +965,7 @@
                 >
                   <option value="strike">Strike</option>
                   <option value="blast">Blast / Cleave</option>
-                  <option value="ward_heal">Ward / Heal</option>
+                  <option v-if="isWardHealTradition(spell.tradition)" value="ward_heal">Ward / Heal</option>
                   <option value="hex_summon">Hex / Control</option>
                 </select>
                 <div class="spell-dial-group">
@@ -1041,7 +1044,7 @@
           <div class="form-row-2">
             <div class="form-group">
               <label for="example-trad">Tradition *</label>
-              <select id="example-trad" v-model="newSpellForm.tradition" class="role-select">
+              <select id="example-trad" v-model="newSpellForm.tradition" @change="onNewSpellTraditionChange" class="role-select">
                 <option v-for="t in magicTraditionsList" :key="t.name" :value="t.name">{{ t.name }}</option>
               </select>
             </div>
@@ -1050,7 +1053,7 @@
               <select id="example-cat" v-model="newSpellForm.category" class="role-select">
                 <option value="strike">Strike (Single Target)</option>
                 <option value="blast">Blast / Cleave (Area)</option>
-                <option value="ward_heal">Ward / Heal (Defense/Recovery)</option>
+                <option v-if="isWardHealTradition(newSpellForm.tradition)" value="ward_heal">Ward / Heal (Defense/Recovery)</option>
                 <option value="hex_summon">Hex / Control (Debuff/Summon)</option>
               </select>
             </div>
@@ -1095,6 +1098,7 @@ import {
 import {
   MAGIC_TRADITIONS,
   UNIVERSAL_MAGNITUDE_TABLE,
+  isWardHealTradition,
 } from '../constants/characterRules.js';
 import { useAuthStore } from '../stores/auth.js';
 import { socket } from '../services/socket.js';
@@ -1377,14 +1381,14 @@ const DEFAULT_SPELL_EXAMPLES = [
   },
   {
     spell_id: 'sp_arcane_aegis',
-    name: 'Aegis Shield',
+    name: 'Aegis Barrier',
     tradition: 'Arcane',
-    category: 'ward_heal',
+    category: 'hex_summon',
     default_tier: 1,
     cost: 2,
     fuel: 'ess',
-    range_area: 'Self / 1 Round',
-    description: 'Conjures a translucent crystalline ward absorbing 10 Temp Ward STA or granting -2 DR against incoming blows.',
+    range_area: '30 ft / 10 ft Line',
+    description: 'Conjures a shimmering wall of raw force that impedes incoming foes (-10% enemy attack penalty; does not heal).',
   },
   {
     spell_id: 'sp_arcane_fireball',
@@ -1410,14 +1414,14 @@ const DEFAULT_SPELL_EXAMPLES = [
   },
   {
     spell_id: 'sp_blood_siphon',
-    name: 'Sanguine Siphon',
+    name: 'Crimson Shackle',
     tradition: 'Blood',
-    category: 'ward_heal',
+    category: 'hex_summon',
     default_tier: 1,
     cost: 2,
     fuel: 'sta',
-    range_area: 'Touch / Melee',
-    description: 'Extracts vital essence from living tissue to restore 1d10 STA to the caster or a willing ally.',
+    range_area: '30 ft / Single Target',
+    description: 'Binds a foe in hardened crimson tendrils, imposing a -10% Penalty on their checks for 1 Round (does not heal).',
   },
   {
     spell_id: 'sp_shadow_step',
@@ -1434,12 +1438,12 @@ const DEFAULT_SPELL_EXAMPLES = [
     spell_id: 'sp_shadow_veil',
     name: 'Shroud of Gloam',
     tradition: 'Shadow',
-    category: 'ward_heal',
+    category: 'hex_summon',
     default_tier: 1,
     cost: 2,
     fuel: 'ess',
-    range_area: 'Self or 10 ft Area',
-    description: 'Cloaks the target in supernatural shadow, granting +10% Stealth & Defense and dark concealment.',
+    range_area: '30 ft / 10 ft Area',
+    description: 'Blankets foes in supernatural darkness, imposing a -10% Penalty on their checks for 1 Round (does not heal).',
   },
   {
     spell_id: 'sp_demonology_hellfire',
@@ -1476,14 +1480,14 @@ const DEFAULT_SPELL_EXAMPLES = [
   },
   {
     spell_id: 'sp_necro_bone_armor',
-    name: 'Bone Armor',
+    name: 'Bone Snare',
     tradition: 'Necromancy',
-    category: 'ward_heal',
+    category: 'hex_summon',
     default_tier: 1,
     cost: 2,
     fuel: 'ess',
-    range_area: 'Self / 1 Round',
-    description: 'Pulls skeletal shards from earth or graves to form interlocking plates granting 10 Temp Ward STA.',
+    range_area: '30 ft / 10 ft Area',
+    description: 'Pulls skeletal hands from earth or graves to grasp and hinder nearby foes (-10% Penalty; does not heal).',
   },
   {
     spell_id: 'sp_eldritch_tendril',
@@ -1530,6 +1534,17 @@ const DEFAULT_SPELL_EXAMPLES = [
     description: 'Invokes divine or ancestral light to scourge corruption dealing 2d10 radiant damage.',
   },
   {
+    spell_id: 'sp_spiritual_mend',
+    name: 'Spirit Mend',
+    tradition: 'Spiritual',
+    category: 'ward_heal',
+    default_tier: 1,
+    cost: 2,
+    fuel: 'ess',
+    range_area: 'Touch / 1 Target',
+    description: 'Channels sacred ancestral grace to restore 1d10 STA or raise a 10 Temp Ward STA sanctuary.',
+  },
+  {
     spell_id: 'sp_ki_iron_palm',
     name: 'Iron Palm Strike',
     tradition: 'Ki',
@@ -1542,25 +1557,25 @@ const DEFAULT_SPELL_EXAMPLES = [
   },
   {
     spell_id: 'sp_ki_deflection',
-    name: 'Deflecting Stance',
+    name: 'Pressure Point Disruption',
     tradition: 'Ki',
-    category: 'ward_heal',
+    category: 'hex_summon',
     default_tier: 1,
     cost: 2,
     fuel: 'ess',
-    range_area: 'Self / 1 Round',
-    description: 'Flowing posture that parries kinetic forces, granting +10% Defense and -2 incoming damage DR.',
+    range_area: 'Melee / 1 Round',
+    description: 'Precision strike to an enemy\'s stance that imposes a -10% Penalty or knocks them Prone (does not heal).',
   },
   {
     spell_id: 'sp_warg_predator',
-    name: 'Predator\'s Surge',
+    name: 'Predator\'s Howl',
     tradition: 'Warg',
-    category: 'ward_heal',
+    category: 'hex_summon',
     default_tier: 1,
     cost: 2,
     fuel: 'sta',
-    range_area: 'Self / 1 Round',
-    description: 'Awakens the primal beast spirit within, granting 10 Temp Ward STA and +10% Melee accuracy.',
+    range_area: '30 ft / 1 Round',
+    description: 'Unleashes a primal beast-bonded roar that rattles foes, inflicting a -10% Penalty for 1 Round (does not heal).',
   },
   {
     spell_id: 'sp_witchcraft_evil_eye',
@@ -1572,6 +1587,17 @@ const DEFAULT_SPELL_EXAMPLES = [
     fuel: 'ess',
     range_area: '60 ft / Single Target',
     description: 'Fixes a malevolent gaze upon an enemy, imposing a -10% Penalty on all their checks for 1 Round.',
+  },
+  {
+    spell_id: 'sp_witchcraft_poultice',
+    name: 'Hearth Charm',
+    tradition: 'Witchcraft',
+    category: 'ward_heal',
+    default_tier: 1,
+    cost: 2,
+    fuel: 'ess',
+    range_area: 'Touch / 1 Target',
+    description: 'Weaves a protective folk charm and herbal balm that restores 1d10 STA or grants 10 Temp Ward STA.',
   },
 ];
 
@@ -1647,8 +1673,16 @@ async function saveNewSpell() {
   }
 }
 
-function onSpellChange(_spell) {
-  // Local reactive update; GM can click Save or submit
+function onNewSpellTraditionChange() {
+  if (newSpellForm.value.category === 'ward_heal' && !isWardHealTradition(newSpellForm.value.tradition)) {
+    newSpellForm.value.category = 'strike';
+  }
+}
+
+function onSpellChange(spell) {
+  if (spell && spell.category === 'ward_heal' && !isWardHealTradition(spell.tradition)) {
+    spell.category = 'strike';
+  }
 }
 
 async function saveSpell(spell) {
