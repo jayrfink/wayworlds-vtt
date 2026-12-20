@@ -69,18 +69,24 @@ describe('WorldVttCanvas & WorldVttView - Regional/World Map Mode', () => {
     wrapper.unmount();
   });
 
-  it('WorldVttView supports all 5 marker types, overland miles display, hex q/r, and linked Tactical VTT scenes', () => {
+  it('WorldVttView supports all 5 marker types, hex q/r movement, and linked Tactical VTT scenes without printing marker coordinates', () => {
     const viewSrc = fs.readFileSync(path.resolve(__dirname, '../src/views/WorldVttView.vue'), 'utf-8');
+    const rpgSrc = fs.readFileSync(path.resolve(__dirname, '../src/views/RpgVttView.vue'), 'utf-8');
     for (const t of ['party', 'battle', 'faction', 'poi', 'hazard']) {
       expect(viewSrc).toContain(`value: '${t}'`);
     }
     expect(viewSrc).toContain('/api/world-markers');
-    expect(viewSrc).toContain('x_miles');
-    expect(viewSrc).toContain('y_miles');
     expect(viewSrc).toContain('hex_q');
     expect(viewSrc).toContain('hex_r');
     expect(viewSrc).toContain('linked_map_id');
     expect(viewSrc).toContain('launchLinkedTacticalScene');
+
+    // Coordinate displays are omitted from both VTT inspector panels and token/marker lists
+    expect(viewSrc).not.toContain('Hex (q, r):');
+    expect(viewSrc).not.toContain('Overland Miles:');
+    expect(viewSrc).not.toContain('formatHexCoord');
+    expect(rpgSrc).not.toContain('<span class="label">Position:</span>');
+    expect(rpgSrc).not.toContain('({{ t.x }}, {{ t.y }})');
   });
 
   it('WorldVttView styles shortcut-tip and key-badge with font-size: 13px to match toolbar fonts', () => {

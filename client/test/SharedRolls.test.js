@@ -59,21 +59,23 @@ describe('Shared Rolls & Roll Log Integration', () => {
     expect(rpgMatches?.length).toBe(3);
   });
 
-  it('ensures only the rolling user syncs settled 3D roll results to avoid GM session overwrites', () => {
-    expect(rpgContent).toContain('const isRoller = roll.userId === authStore.user?.id;');
-    expect(rpgContent).not.toContain('const canSyncSettled = roll.userId === authStore.user?.id || isGm.value;');
+  it('keeps the rolling user\'s sheet rolls on their character sheet instead of displaying them on their VTT', () => {
+    const socketBlock = rpgContent.slice(rpgContent.indexOf("socket.on('roll:created'"), rpgContent.indexOf("socket.on('roll:updated'"));
+    expect(socketBlock).toContain("const isFromSheet = roll.source === 'sheet' || roll.rollSummary?.source === 'sheet';");
+    expect(socketBlock).toContain('const isMyRoll = roll.userId === authStore.user?.id');
+    // User's own sheet roll does not display VTT HUD banner or run VTT 3D dice
+    expect(socketBlock).toMatch(/if \(isFromSheet\) \{\s*if \(isMyRoll\) \{\s*\/\/[^\n]*\s*\} else \{/);
+    expect(rpgContent).not.toContain('registerVtt3dRollResponder');
+    expect(rpgContent).not.toContain('consumePendingSheetVttRoll');
   });
 
-  it('ensures 3D dice physics animation only executes on roller client while remote clients only receive HUD banner', () => {
-    // executeSheetRollOnVtt early exits if not roller so other clients do not roll 3D dice
-    expect(rpgContent).toMatch(/const isRoller = roll\.userId === authStore\.user\?\.id;\s*if \(!isRoller\) \{\s*if \(roll\.type === 'percentile'\) \{\s*showPercentileBannerForRoll\(roll\);/);
-    
-    // onSocketRollCreated computes isMyRoll and does not trigger executeQueuedDiceRoll for remote rolls
-    expect(rpgContent).toContain('const isMyRoll = roll.userId === authStore.user?.id');
-    expect(rpgContent).toContain('playDiceSound({ isRemote: true });');
-    
-    // Ensure socket.on('roll:created') does NOT contain executeQueuedDiceRoll directly
+  it('ensures remote clients only receive HUD banner and remote audio without executing 3D dice physics animation', () => {
     const socketBlock = rpgContent.slice(rpgContent.indexOf("socket.on('roll:created'"), rpgContent.indexOf("socket.on('roll:updated'"));
+    expect(socketBlock).toContain('const isMyRoll = roll.userId === authStore.user?.id');
+    expect(socketBlock).toContain('playDiceSound({ isRemote: true });');
+    expect(socketBlock).toContain('showPercentileBannerForRoll(roll);');
+    expect(socketBlock).toContain('showDamageBannerForRoll(roll);');
+    // Ensure socket.on('roll:created') does NOT contain executeQueuedDiceRoll directly
     expect(socketBlock).not.toContain('executeQueuedDiceRoll');
   });
 });

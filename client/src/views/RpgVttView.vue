@@ -84,18 +84,6 @@
           <svg class="tool-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M5.5 5.5l13 13"/></svg> Clear All Pings
         </button>
 
-        <button
-          v-if="isGm && activeMap"
-          type="button"
-          class="btn-tool btn-snap-toggle"
-          :class="{ active: snapToGrid }"
-          :aria-pressed="snapToGrid"
-          :title="snapToGrid ? 'Snap to Grid is ON for this map (click for free token movement)' : 'Snap to Grid is OFF for this map (click to snap tokens to grid)'"
-          @click="toggleSnapToGrid"
-        >
-          <svg class="tool-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg> Snap: {{ snapToGrid ? 'On' : 'Off' }}
-        </button>
-
         <!-- GM Fog of War controls -->
         <button
           v-if="isGm"
@@ -241,78 +229,6 @@
             <span class="map-drop-zone-icon">🗺️</span>
             <strong>Drop Map to Create &amp; Fog</strong>
             <small>Image will be uploaded to a new map</small>
-          </div>
-        </div>
-
-        <!-- Collapsible Die Roll Log HUD -->
-        <div class="roll-log-hud">
-          <div v-if="!isRollLogOpen" class="roll-log-pill-row">
-            <button
-              type="button"
-              class="btn-roll-log-pill"
-              @click="isRollLogOpen = true"
-              title="Open Die Roll Log"
-            >
-              🎲 Log ({{ rollLog.length }}) ▲
-            </button>
-            <button
-              type="button"
-              class="btn-audio-toggle btn-audio-toggle-pill"
-              @click="toggleAudioMute"
-              :title="isDiceAudioMuted ? 'Unmute dice audio' : 'Mute dice audio'"
-              :aria-label="isDiceAudioMuted ? 'Unmute dice audio' : 'Mute dice audio'"
-              :aria-pressed="!isDiceAudioMuted"
-            >
-              {{ isDiceAudioMuted ? '🔇' : '🔊' }}
-            </button>
-          </div>
-          <div v-else class="roll-log-card">
-            <div class="roll-log-header">
-              <div class="roll-log-title">🎲 Roll Log ({{ rollLog.length }}/20)</div>
-              <div class="roll-log-actions">
-                <button
-                  type="button"
-                  class="btn-audio-toggle"
-                  @click="toggleAudioMute"
-                  :title="isDiceAudioMuted ? 'Unmute dice audio' : 'Mute dice audio'"
-                  :aria-label="isDiceAudioMuted ? 'Unmute dice audio' : 'Mute dice audio'"
-                  :aria-pressed="!isDiceAudioMuted"
-                >
-                  {{ isDiceAudioMuted ? '🔇' : '🔊' }}
-                </button>
-                <button v-if="isGm" type="button" class="btn-roll-log-clear" @click="clearRollLog" :disabled="rollLog.length === 0" title="Clear log">Clear</button>
-                <button type="button" class="btn-roll-log-toggle" @click="isRollLogOpen = false" title="Minimize log">▼</button>
-              </div>
-            </div>
-            <div class="roll-log-body">
-              <div v-if="rollLog.length === 0" class="roll-log-empty">
-                No rolls recorded yet.
-              </div>
-              <ul v-else class="roll-log-list">
-                <li v-for="item in rollLog" :key="item.id" class="roll-log-item" :class="item.type">
-                  <div class="roll-item-meta">
-                    <span v-if="item.username" class="roll-user-badge" :class="item.role?.toLowerCase()">
-                      {{ item.username }}
-                    </span>
-                    <span class="roll-item-time">{{ formatRollTime(item) }}</span>
-                    <span class="roll-item-badge">{{ item.label }}</span>
-                  </div>
-                  <div class="roll-item-result">
-                    <template v-if="item.type === 'initiative'">
-                      <div class="init-log-pills" v-if="(item.rollSummary || item.roll_summary)?.playerRoll">
-                        <span class="init-pill-player">Players: {{ (item.rollSummary || item.roll_summary).playerRoll }}</span>
-                        <span class="init-pill-opp">Opposition: {{ (item.rollSummary || item.roll_summary).oppRoll }}</span>
-                      </div>
-                      <span v-else class="roll-item-breakdown">{{ item.breakdown }}</span>
-                    </template>
-                    <template v-else>
-                      <span class="roll-item-total">{{ item.total }}</span>
-                      <span class="roll-item-breakdown">{{ item.breakdown }}</span>
-                    </template>
-                  </div>
-                </li>
-              </ul>
-            </div>
           </div>
         </div>
 
@@ -466,6 +382,78 @@
               <button class="primary" @click="openCreateMapModal">+ Create New Map</button>
               <button class="btn-gm" @click="showGmDrawer = true">Open GM Map Manager</button>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collapsible Die Roll Log HUD (direct child of .vtt-body so it layers above .vtt-toolbar) -->
+      <div class="roll-log-hud" :class="{ 'is-open': isRollLogOpen }">
+        <div v-if="!isRollLogOpen" class="roll-log-pill-row">
+          <button
+            type="button"
+            class="btn-roll-log-pill"
+            @click="isRollLogOpen = true"
+            title="Open Die Roll Log"
+          >
+            🎲 Log ({{ rollLog.length }}) ▲
+          </button>
+          <button
+            type="button"
+            class="btn-audio-toggle btn-audio-toggle-pill"
+            @click="toggleAudioMute"
+            :title="isDiceAudioMuted ? 'Unmute dice audio' : 'Mute dice audio'"
+            :aria-label="isDiceAudioMuted ? 'Unmute dice audio' : 'Mute dice audio'"
+            :aria-pressed="!isDiceAudioMuted"
+          >
+            {{ isDiceAudioMuted ? '🔇' : '🔊' }}
+          </button>
+        </div>
+        <div v-else class="roll-log-card">
+          <div class="roll-log-header">
+            <div class="roll-log-title">🎲 Roll Log ({{ rollLog.length }}/20)</div>
+            <div class="roll-log-actions">
+              <button
+                type="button"
+                class="btn-audio-toggle"
+                @click="toggleAudioMute"
+                :title="isDiceAudioMuted ? 'Unmute dice audio' : 'Mute dice audio'"
+                :aria-label="isDiceAudioMuted ? 'Unmute dice audio' : 'Mute dice audio'"
+                :aria-pressed="!isDiceAudioMuted"
+              >
+                {{ isDiceAudioMuted ? '🔇' : '🔊' }}
+              </button>
+              <button v-if="isGm" type="button" class="btn-roll-log-clear" @click="clearRollLog" :disabled="rollLog.length === 0" title="Clear log">Clear</button>
+              <button type="button" class="btn-roll-log-toggle" @click="isRollLogOpen = false" title="Minimize log">▼</button>
+            </div>
+          </div>
+          <div class="roll-log-body">
+            <div v-if="rollLog.length === 0" class="roll-log-empty">
+              No rolls recorded yet.
+            </div>
+            <ul v-else class="roll-log-list">
+              <li v-for="item in rollLog" :key="item.id" class="roll-log-item" :class="item.type">
+                <div class="roll-item-meta">
+                  <span v-if="item.username" class="roll-user-badge" :class="item.role?.toLowerCase()">
+                    {{ item.username }}
+                  </span>
+                  <span class="roll-item-time">{{ formatRollTime(item) }}</span>
+                  <span class="roll-item-badge">{{ item.label }}</span>
+                </div>
+                <div class="roll-item-result">
+                  <template v-if="item.type === 'initiative'">
+                    <div class="init-log-pills" v-if="(item.rollSummary || item.roll_summary)?.playerRoll">
+                      <span class="init-pill-player">Players: {{ (item.rollSummary || item.roll_summary).playerRoll }}</span>
+                      <span class="init-pill-opp">Opposition: {{ (item.rollSummary || item.roll_summary).oppRoll }}</span>
+                    </div>
+                    <span v-else class="roll-item-breakdown">{{ item.breakdown }}</span>
+                  </template>
+                  <template v-else>
+                    <span class="roll-item-total">{{ item.total }}</span>
+                    <span class="roll-item-breakdown">{{ item.breakdown }}</span>
+                  </template>
+                </div>
+              </li>
+            </ul>
           </div>
         </div>
       </div>
@@ -689,12 +677,6 @@
               <span class="value">Linked (ID: {{ selectedToken.character_id }})</span>
             </div>
 
-            <!-- Position -->
-            <div class="info-row">
-              <span class="label">Position:</span>
-              <span class="value">({{ formatTokenCoord(selectedToken.x) }}, {{ formatTokenCoord(selectedToken.y) }})</span>
-            </div>
-
             <!-- GM Player Visibility Toggle -->
             <div v-if="isGm" class="form-group visibility-section">
               <label>Player Visibility:</label>
@@ -804,7 +786,6 @@
                 <span class="token-dot" :style="{ backgroundColor: t.color || getDefaultTokenColor(t) }"></span>
                 <strong>{{ t.name }}</strong>
                 <span v-if="t.layer === 'gm'" class="token-hidden-badge" title="Hidden from Players">HIDDEN</span>
-                <small>({{ t.x }}, {{ t.y }})</small>
                 <button
                   v-if="isGm"
                   type="button"
@@ -1032,10 +1013,9 @@ import DeployVehicleModal from '../components/DeployVehicleModal.vue';
 import DiceColorModal from '../components/DiceColorModal.vue';
 import { useAuthStore } from '../stores/auth.js';
 import { socket } from '../services/socket.js';
-import { calculateDamageRoll, calculatePercentileRoll, calculateInitiativeRoll, applySettledSheetRoll } from '../utils/diceUtils.js';
+import { calculateDamageRoll, calculatePercentileRoll, calculateInitiativeRoll } from '../utils/diceUtils.js';
 import { executeQueuedDiceRoll, abortCurrentRoll } from '../utils/safeDiceRoller.js';
 import { diceRollQueue } from '../utils/diceRollQueue.js';
-import { registerVtt3dRollResponder, consumePendingSheetVttRoll } from '../utils/sheetDiceBridge.js';
 import { getUserState, saveUserState, getSafeUserId } from '../utils/userState.js';
 import { playDiceSound, toggleMute as toggleDiceMute, isMuted as isDiceMuted } from '../services/diceAudio.js';
 import { getSavedDiceColors, saveDiceColors, getContrastingNumberColor } from '../utils/diceColorManager.js';
@@ -1390,34 +1370,6 @@ const panY = ref(initialVttState.panY ?? 50);
 const activeTool = ref(initialVttState.activeTool || 'select');
 const snapToGrid = computed(() => activeMap.value?.snap_to_grid !== false && activeMap.value?.snap_to_grid !== 0);
 const zoomLevel = ref(initialVttState.zoomLevel ?? 1.0);
-
-async function toggleSnapToGrid() {
-  if (!isGm.value || !activeMap.value?.id) return;
-  const next = !snapToGrid.value;
-  const previous = activeMap.value;
-  activeMap.value = { ...previous, snap_to_grid: next };
-  try {
-    const res = await fetch(`/api/maps/${previous.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ snap_to_grid: next }),
-    });
-    if (res.ok) {
-      activeMap.value = await res.json();
-    } else {
-      activeMap.value = previous;
-    }
-  } catch (err) {
-    console.error('Failed to toggle snap to grid:', err);
-    activeMap.value = previous;
-  }
-}
-
-function formatTokenCoord(val) {
-  const n = Number(val);
-  return Number.isFinite(n) ? Number(n.toFixed(2)) : 0;
-}
 
 function getDefaultTokenColor(token) {
   return token?.character_id ? '#52889c' : '#666666';
@@ -2925,31 +2877,6 @@ let onSocketPingUpdated = null;
 let onSocketPingCleared = null;
 let onSocketPingsSync = null;
 let onSocketConnect = null;
-let cleanupVtt3dResponder = null;
-let pendingHiddenSheetRoll = null;
-
-async function updateRollOnServer(rollId, updatedPayload) {
-  if (!rollId) return null;
-  try {
-    const res = await fetch(`/api/rolls/${rollId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        label: updatedPayload.label,
-        total: updatedPayload.total,
-        breakdown: updatedPayload.breakdown,
-        rollSummary: updatedPayload.rollSummary,
-      }),
-    });
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch (err) {
-    console.warn('Failed to update settled sheet roll on server:', err);
-  }
-  return null;
-}
 
 function showPercentileBannerForRoll(roll) {
   const rollSum = roll.rollSummary || {};
@@ -2988,41 +2915,6 @@ function showDamageBannerForRoll(roll) {
   damageHudTimeout = setTimeout(() => {
     showDamageHud.value = false;
   }, 8000);
-}
-
-async function executeSheetRollOnVtt(roll) {
-  if (!roll) return;
-  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-    pendingHiddenSheetRoll = roll;
-    return;
-  }
-
-  // Only the roller themselves should animate 3D dice and update the roll with their 3D dice results.
-  // Other clients (like the GM or peers) merely display the HUD banner with settled results.
-  const isRoller = roll.userId === authStore.user?.id;
-  if (!isRoller) {
-    if (roll.type === 'percentile') {
-      showPercentileBannerForRoll(roll);
-    } else if (roll.type === 'damage') {
-      showDamageBannerForRoll(roll);
-    }
-    return;
-  }
-
-  // Display settled HUD banner for this sheet roll without altering or overwriting settled values
-  if (roll.type === 'percentile') {
-    showPercentileBannerForRoll(roll);
-  } else if (roll.type === 'damage') {
-    showDamageBannerForRoll(roll);
-  }
-}
-
-function onVisibilityChange() {
-  if (typeof document !== 'undefined' && document.visibilityState === 'visible' && pendingHiddenSheetRoll) {
-    const rollToRun = pendingHiddenSheetRoll;
-    pendingHiddenSheetRoll = null;
-    executeSheetRollOnVtt(rollToRun);
-  }
 }
 
 function setupSocketListeners() {
@@ -3173,21 +3065,13 @@ function setupSocketListeners() {
         rollLog.value = rollLog.value.slice(0, 20);
       }
     }
-    // 3D physics animation ONLY executes on the roller's own VTT client.
-    // Remote users (peers, GM) ONLY see the result popup / HUD banner.
+    // Rolls always show where they were triggered for the rolling user:
+    // - VTT-triggered rolls render 3D dice + HUD banner on VTT (handled locally when triggered).
+    // - Character Sheet-triggered rolls render 3D dice + popup on the Character Sheet (not on the user's VTT).
+    // - Remote users (peers, GM) receive the result HUD banner on VTT without running remote 3D dice.
     if (isFromSheet) {
       if (isMyRoll) {
-        if (roll.rollSummary?.rolledOnVtt3d) {
-          // 3D dice already rolled via BroadcastChannel responder on this client; display settled HUD immediately
-          if (roll.type === 'percentile') {
-            showPercentileBannerForRoll(roll);
-          } else if (roll.type === 'damage') {
-            showDamageBannerForRoll(roll);
-          }
-        } else {
-          // My roll from sheet: execute 3D dice animation on my own VTT canvas
-          await executeSheetRollOnVtt(roll);
-        }
+        // My roll originated on my Character Sheet: keep visual dice & HUD on the Character Sheet only.
       } else {
         // Remote sheet roll: show result HUD banner only; do not throw 3D dice on remote screens
         if (roll.type === 'percentile') {
@@ -3235,6 +3119,9 @@ function setupSocketListeners() {
         rollLog.value = rollLog.value.slice(0, 20);
       }
     }
+    const isFromSheet = roll.source === 'sheet' || roll.rollSummary?.source === 'sheet';
+    const isMyRoll = roll.userId === authStore.user?.id || (roll.username && roll.username === authStore.user?.username);
+    if (isFromSheet && isMyRoll) return;
     if (roll.type === 'percentile' && (!lastPercentileRoll.value || lastPercentileRoll.value.id === roll.id || showPercentileHud.value)) {
       showPercentileBannerForRoll(roll);
     } else if (roll.type === 'damage' && (!lastDamageRoll.value || lastDamageRoll.value.id === roll.id || showDamageHud.value)) {
@@ -3301,13 +3188,7 @@ function onKeyDown(e) {
 }
 
 onMounted(() => {
-  fetchRollLog().then(() => {
-    const pendingSheetRoll = consumePendingSheetVttRoll();
-    if (pendingSheetRoll) {
-      handledRollIds.add(pendingSheetRoll.id);
-      executeSheetRollOnVtt(pendingSheetRoll);
-    }
-  });
+  fetchRollLog();
   fetchActiveMap();
   fetchCharacters();
   if (isGm.value) {
@@ -3317,32 +3198,7 @@ onMounted(() => {
   initDiceBox();
 
   setupSocketListeners();
-  cleanupVtt3dResponder = registerVtt3dRollResponder(async ({ type, count }) => {
-    showPercentileHud.value = false;
-    showDamageHud.value = false;
-    showInitiativeHud.value = false;
-    if (percentileHudTimeout) clearTimeout(percentileHudTimeout);
-    if (damageHudTimeout) clearTimeout(damageHudTimeout);
-
-    const diceBox = await getReadyDiceBox();
-    if (!diceBox) return null;
-
-    if (type === 'damage') {
-      const qty = Math.max(1, Math.min(20, Number(count) || 1));
-      const results = await executeQueuedDiceRoll(diceBox, [
-        { sides: 10, theme: 'custom-dmg', themeColor: activeDiceColors.value.damage, qty }
-      ]);
-      return calculateDamageRoll(results);
-    }
-
-    const results = await executeQueuedDiceRoll(diceBox, [
-      { sides: 10, theme: 'custom-tens', themeColor: activeDiceColors.value.percentileTens, qty: 1 },
-      { sides: 10, theme: 'custom-ones', themeColor: activeDiceColors.value.percentileOnes, qty: 1 }
-    ]);
-    return calculatePercentileRoll(results);
-  });
   document.addEventListener('click', onDocClick);
-  document.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('keydown', onKeyDown);
 });
 
@@ -3358,12 +3214,7 @@ onBeforeUnmount(() => {
     updateSelectedToken();
   }
   cleanupSocketListeners();
-  if (cleanupVtt3dResponder) {
-    cleanupVtt3dResponder();
-    cleanupVtt3dResponder = null;
-  }
   document.removeEventListener('click', onDocClick);
-  document.removeEventListener('visibilitychange', onVisibilityChange);
   window.removeEventListener('keydown', onKeyDown);
   if (damageHudTimeout) clearTimeout(damageHudTimeout);
   if (percentileHudTimeout) clearTimeout(percentileHudTimeout);
@@ -5012,7 +4863,7 @@ onBeforeUnmount(() => {
   position: absolute;
   bottom: 16px;
   left: 16px;
-  z-index: 105;
+  z-index: 30;
   pointer-events: auto;
   transform: translateZ(0);
   -webkit-backface-visibility: hidden;

@@ -27,6 +27,7 @@ import {
   appendFogStamps,
   traceFogStamp,
   drawFogLayer,
+  resolveVttBackdropColor,
 } from '../utils/fogOfWar.js';
 
 const props = defineProps({
@@ -595,6 +596,7 @@ function drawFogOverlay(ctx, mapW, mapH, dpr) {
     mapH,
     stamps,
     isGm: props.isGm,
+    fogColor: props.isGm ? undefined : resolveVttBackdropColor(containerRef.value),
   });
 }
 
@@ -1516,7 +1518,7 @@ defineExpose({
   height: 100%;
   position: relative;
   overflow: hidden;
-  background-color: var(--bg-primary, #0d1117);
+  background-color: var(--bg-primary, #0d0f12);
   user-select: none;
 }
 

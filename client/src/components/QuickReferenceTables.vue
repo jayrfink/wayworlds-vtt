@@ -47,6 +47,103 @@
         <button type="button" class="clear-filter-btn" @click="searchQuery = ''">Clear Filter</button>
       </div>
 
+      <!-- ================= CHARACTER SHEETS GUIDE ================= -->
+      <div v-else-if="activeCategory === 'sheets'" class="category-panel">
+        <!-- Quick-Jump Sub-Navigation -->
+        <nav v-if="filteredSheetsSections.length > 0" class="psa-subnav sheet-guide-subnav" aria-label="Jump to Character Sheet Section">
+          <span class="psa-subnav-label">Jump to Section:</span>
+          <a
+            v-for="sec in filteredSheetsSections"
+            :key="sec.id"
+            :href="`#sheet-guide-${sec.id}`"
+            class="psa-subnav-btn"
+            @click.prevent="scrollToPsaSection(`sheet-guide-${sec.id}`)"
+          >
+            {{ sec.icon }} {{ sec.title }}
+          </a>
+          <a
+            v-if="filteredSheetsQuickControls.length > 0"
+            href="#sheet-guide-controls"
+            class="psa-subnav-btn"
+            @click.prevent="scrollToPsaSection('sheet-guide-controls')"
+          >
+            🎛️ Quick Controls
+          </a>
+        </nav>
+
+        <!-- Overview Banner -->
+        <div v-if="filteredSheetsOverview" class="formula-banner">
+          <div class="formula-icon">📋</div>
+          <div class="formula-details">
+            <span class="formula-subtitle">{{ CHARACTER_SHEETS_GUIDE_REF.overview.title }}</span>
+            <div class="formula-code">{{ CHARACTER_SHEETS_GUIDE_REF.overview.formula }}</div>
+            <p class="formula-desc">{{ CHARACTER_SHEETS_GUIDE_REF.overview.description }}</p>
+          </div>
+        </div>
+
+        <!-- Detailed Walkthrough Sections -->
+        <section
+          v-for="sec in filteredSheetsSections"
+          :key="sec.id"
+          :id="`sheet-guide-${sec.id}`"
+          class="ref-section psa-area-section"
+        >
+          <h2 class="section-title">
+            <span class="title-badge">{{ sec.badge }}</span>
+            <span>{{ sec.icon }}</span>
+            {{ sec.title }}
+          </h2>
+          <p class="pair-meta-desc">{{ sec.summary }}</p>
+
+          <div class="stat-cards-grid">
+            <div v-for="card in sec.cards" :key="card.name" class="stat-detail-card">
+              <div class="stat-card-header">
+                <span class="skill-category-tag">{{ card.tag }}</span>
+                <div class="stat-card-title-group">
+                  <h3 class="stat-card-name">{{ card.name }}</h3>
+                  <span class="stat-card-sub">{{ card.subtitle }}</span>
+                </div>
+              </div>
+              <p class="stat-card-desc">{{ card.description }}</p>
+              <div v-if="card.keyHint" class="stat-card-skills">
+                <span class="skills-label">Tip:</span>
+                <span class="skills-text">{{ card.keyHint }}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Buttons & Controls Quick Reference Table -->
+        <section
+          v-if="filteredSheetsQuickControls.length > 0"
+          id="sheet-guide-controls"
+          class="ref-section"
+        >
+          <h2 class="section-title">
+            <span class="title-badge">Cheat Sheet</span>
+            Buttons &amp; Controls Quick Reference
+          </h2>
+          <div class="table-responsive">
+            <table class="ref-table">
+              <thead>
+                <tr>
+                  <th style="width: 240px;">Control / Button</th>
+                  <th style="width: 200px;">Location</th>
+                  <th>What It Does</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in filteredSheetsQuickControls" :key="row.control">
+                  <td class="col-name font-bold font-mono">{{ row.control }}</td>
+                  <td><span class="type-tag">{{ row.location }}</span></td>
+                  <td class="col-notes">{{ row.action }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
       <!-- ================= RANGED COMBAT ================= -->
       <div v-else-if="activeCategory === 'ranged'" class="category-panel">
         <!-- Turn Sequence -->
@@ -456,8 +553,23 @@
         </section>
       </div>
 
-      <!-- ================= PRIMARY SYSTEM AREAS (PSA) ================= -->
+      <!-- ================= PRIMARY SKILL AREAS (PSA) ================= -->
       <div v-else-if="activeCategory === 'psa'" class="category-panel">
+        <!-- PSA Quick-Jump Sub-Navigation -->
+        <nav v-if="filteredPsaAreas.length > 0" class="psa-subnav" aria-label="Jump to Primary Skill Area">
+          <span class="psa-subnav-label">Jump to PSA:</span>
+          <a
+            v-for="area in filteredPsaAreas"
+            :key="area.id"
+            :href="`#psa-area-${area.id.toLowerCase()}`"
+            class="psa-subnav-btn"
+            :class="area.id.toLowerCase()"
+            @click.prevent="scrollToPsaSection(`psa-area-${area.id.toLowerCase()}`)"
+          >
+            {{ area.name }}
+          </a>
+        </nav>
+
         <!-- Overview Banner -->
         <div v-if="filteredPsaOverview" class="formula-banner">
           <div class="formula-icon">🛡️</div>
@@ -533,7 +645,12 @@
         </section>
 
         <!-- PSA Detailed Areas Cards -->
-        <section v-for="area in filteredPsaAreas" :key="area.id" class="ref-section">
+        <section
+          v-for="area in filteredPsaAreas"
+          :key="area.id"
+          :id="`psa-area-${area.id.toLowerCase()}`"
+          class="ref-section psa-area-section"
+        >
           <h2 class="section-title">
             <span class="title-badge">Area</span>
             <span class="psa-badge" :class="area.id.toLowerCase()">{{ area.name }}</span>
@@ -706,7 +823,6 @@
                 >
                   <span class="skill-rank-badge">#{{ sk.rank }}</span>
                   <span class="skill-name">{{ sk.name }}</span>
-                  <span class="skill-meta-pill">({{ sk.type }})</span>
                   <span class="skill-cost-badge" :class="{ 'cost-in': sk.inPsa, 'cost-out': !sk.inPsa }">
                     {{ sk.inPsa ? 'In-PSA (3 XP)' : 'Out-of-PSA (6 XP)' }}
                   </span>
@@ -751,7 +867,6 @@
                 >
                   <span class="skill-rank-badge">#{{ sk.rank }}</span>
                   <span class="skill-name">{{ sk.name }}</span>
-                  <span class="skill-meta-pill">({{ sk.type }})</span>
                   <span class="skill-cost-badge" :class="{ 'cost-in': sk.inPsa, 'cost-out': !sk.inPsa }">
                     {{ sk.inPsa ? 'In-PSA (3 XP)' : 'Out-of-PSA (6 XP)' }}
                   </span>
@@ -760,6 +875,20 @@
             </div>
           </div>
         </section>
+      </div>
+
+      <!-- ================= SPECIES ================= -->
+      <div v-else-if="activeCategory === 'species'" class="category-panel">
+        <!-- Altered Species Origin Rule Alert Banner -->
+        <div class="archetypes-origin-alert" role="alert">
+          <div class="origin-alert-icon">⚠️</div>
+          <div class="origin-alert-content">
+            <h3 class="origin-alert-title">Altered Species Origin Rule</h3>
+            <p class="origin-alert-text">
+              Players creating an <strong>Altered species</strong> (<em>Spirits</em>, <em>Undeath</em>, or <em>Lycan</em>) <strong>must</strong> record their character's original baseline species in their <strong>Character Sheet Notes</strong> if they know it (e.g., <code>Origin: Dawn Elf</code>, <code>Origin: Frost Urkai</code>, <code>Origin: Weirgoth Dwarf</code>, or <code>Origin: Unknown Mortal</code>).
+            </p>
+          </div>
+        </div>
 
         <!-- Playable Species & Lineages Blurbs -->
         <section v-if="filteredPlayableSpecies.length > 0" class="ref-section">
@@ -1094,6 +1223,7 @@ import {
   PSA_RULES_REF,
   ARCHETYPES_RULES_REF,
   PLAYABLE_SPECIES_REF,
+  CHARACTER_SHEETS_GUIDE_REF,
 } from '../constants/combatReference.js';
 import {
   MAGIC_TRADITIONS,
@@ -1116,8 +1246,10 @@ const props = defineProps({
 });
 
 const tabs = [
+  { id: 'sheets', label: 'Character Sheets', icon: '📋' },
   { id: 'attributes', label: 'Primary Attributes', icon: '✨' },
-  { id: 'psa', label: 'Primary System Areas (PSA)', icon: '🛡️' },
+  { id: 'psa', label: 'Primary Skill Areas (PSA)', icon: '🛡️' },
+  { id: 'species', label: 'Species', icon: '👥' },
   { id: 'archetypes', label: 'Archetypes', icon: '🏛️' },
   { id: 'spells', label: 'Spells/Martial Techniques', icon: '🔮' },
   { id: 'ranged', label: 'Ranged Weapon Combat', icon: '🏹' },
@@ -1166,6 +1298,44 @@ function modifierClass(modifierStr) {
   if (str.startsWith('-')) return 'negative';
   return 'neutral';
 }
+
+// Filtered Character Sheets Guide items
+const filteredSheetsOverview = computed(() => {
+  if (!searchQuery.value.trim()) return true;
+  const q = searchQuery.value.trim().toLowerCase();
+  return (
+    CHARACTER_SHEETS_GUIDE_REF.overview.title.toLowerCase().includes(q) ||
+    CHARACTER_SHEETS_GUIDE_REF.overview.formula.toLowerCase().includes(q) ||
+    CHARACTER_SHEETS_GUIDE_REF.overview.description.toLowerCase().includes(q)
+  );
+});
+
+const filteredSheetsSections = computed(() => {
+  if (!searchQuery.value.trim()) return CHARACTER_SHEETS_GUIDE_REF.sections;
+  const q = searchQuery.value.trim().toLowerCase();
+  return CHARACTER_SHEETS_GUIDE_REF.sections
+    .map((sec) => {
+      const sectionMatches =
+        sec.title.toLowerCase().includes(q) ||
+        sec.badge.toLowerCase().includes(q) ||
+        sec.summary.toLowerCase().includes(q);
+      const matchingCards = sec.cards.filter(
+        (card) => sectionMatches || matchesQuery(card, searchQuery.value)
+      );
+      if (matchingCards.length > 0) {
+        return {
+          ...sec,
+          cards: matchingCards,
+        };
+      }
+      return null;
+    })
+    .filter(Boolean);
+});
+
+const filteredSheetsQuickControls = computed(() =>
+  CHARACTER_SHEETS_GUIDE_REF.quickControls.filter((row) => matchesQuery(row, searchQuery.value))
+);
 
 // Filtered Ranged Combat items
 const filteredRangedSequence = computed(() =>
@@ -1304,53 +1474,78 @@ const filteredPsaSummary = computed(() =>
   PSA_RULES_REF.summaryTable.filter((item) => matchesQuery(item, searchQuery.value))
 );
 
+function scrollToPsaSection(sectionId) {
+  if (typeof document === 'undefined' || !sectionId) return;
+  const el = document.getElementById(sectionId);
+  if (el && typeof el.scrollIntoView === 'function') {
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
 // ================= ARCHETYPES =================
 const filteredArchetypesDoctrine = computed(() => {
   if (!searchQuery.value.trim()) return true;
   return matchesQuery(ARCHETYPES_RULES_REF.doctrine, searchQuery.value) || matchesQuery(ARCHETYPES_RULES_REF.title, searchQuery.value);
 });
 
+const compareAlpha = (a, b) => String(a || '').localeCompare(String(b || ''), undefined, { sensitivity: 'base' });
+
 const filteredStandardArchetypes = computed(() => {
-  if (!searchQuery.value.trim()) return ARCHETYPES_RULES_REF.standardArchetypes;
   const q = searchQuery.value.trim().toLowerCase();
-  return ARCHETYPES_RULES_REF.standardArchetypes.filter((arch) => {
-    return (
-      arch.name.toLowerCase().includes(q) ||
-      arch.psa.toLowerCase().includes(q) ||
-      arch.tagline.toLowerCase().includes(q) ||
-      arch.skills.some((s) => s.name.toLowerCase().includes(q) || s.psa.toLowerCase().includes(q) || s.type.toLowerCase().includes(q))
-    );
-  });
+  const list = !q
+    ? ARCHETYPES_RULES_REF.standardArchetypes
+    : ARCHETYPES_RULES_REF.standardArchetypes.filter((arch) => {
+        return (
+          arch.name.toLowerCase().includes(q) ||
+          arch.psa.toLowerCase().includes(q) ||
+          arch.tagline.toLowerCase().includes(q) ||
+          arch.skills.some((s) => s.name.toLowerCase().includes(q) || s.psa.toLowerCase().includes(q) || s.type.toLowerCase().includes(q))
+        );
+      });
+  return list.slice().sort((a, b) => compareAlpha(a.name, b.name));
 });
 
 const filteredAlteredArchetypes = computed(() => {
-  if (!searchQuery.value.trim()) return ARCHETYPES_RULES_REF.alteredArchetypes;
   const q = searchQuery.value.trim().toLowerCase();
-  return ARCHETYPES_RULES_REF.alteredArchetypes.filter((arch) => {
-    return (
-      arch.species.toLowerCase().includes(q) ||
-      arch.archetype.toLowerCase().includes(q) ||
-      arch.psa.toLowerCase().includes(q) ||
-      arch.tagline.toLowerCase().includes(q) ||
-      arch.skills.some((s) => s.name.toLowerCase().includes(q) || s.psa.toLowerCase().includes(q) || s.type.toLowerCase().includes(q))
-    );
-  });
+  const list = !q
+    ? ARCHETYPES_RULES_REF.alteredArchetypes
+    : ARCHETYPES_RULES_REF.alteredArchetypes.filter((arch) => {
+        return (
+          arch.species.toLowerCase().includes(q) ||
+          arch.archetype.toLowerCase().includes(q) ||
+          arch.psa.toLowerCase().includes(q) ||
+          arch.tagline.toLowerCase().includes(q) ||
+          arch.skills.some((s) => s.name.toLowerCase().includes(q) || s.psa.toLowerCase().includes(q) || s.type.toLowerCase().includes(q))
+        );
+      });
+  return list.slice().sort((a, b) => compareAlpha(a.archetype, b.archetype) || compareAlpha(a.species, b.species));
 });
 
 const filteredPlayableSpecies = computed(() => {
-  if (!searchQuery.value.trim()) return PLAYABLE_SPECIES_REF;
   const q = searchQuery.value.trim().toLowerCase();
-  return PLAYABLE_SPECIES_REF
-    .map((grp) => {
-      const groupMatches = grp.group.toLowerCase().includes(q) || grp.description.toLowerCase().includes(q);
-      const matchingSpecies = grp.species.filter((sp) => {
-        return sp.name.toLowerCase().includes(q) || sp.traits.toLowerCase().includes(q) || sp.description.toLowerCase().includes(q);
-      });
-      if (groupMatches) return grp;
-      if (matchingSpecies.length > 0) return { ...grp, species: matchingSpecies };
-      return null;
-    })
-    .filter(Boolean);
+  const groups = !q
+    ? PLAYABLE_SPECIES_REF.map((grp) => ({
+        ...grp,
+        species: grp.species.slice().sort((a, b) => compareAlpha(a.name, b.name)),
+      }))
+    : PLAYABLE_SPECIES_REF
+        .map((grp) => {
+          const groupMatches = grp.group.toLowerCase().includes(q) || grp.description.toLowerCase().includes(q);
+          const matchingSpecies = grp.species
+            .filter((sp) => sp.name.toLowerCase().includes(q) || sp.traits.toLowerCase().includes(q) || sp.description.toLowerCase().includes(q))
+            .slice()
+            .sort((a, b) => compareAlpha(a.name, b.name));
+          if (groupMatches) {
+            return {
+              ...grp,
+              species: grp.species.slice().sort((a, b) => compareAlpha(a.name, b.name)),
+            };
+          }
+          if (matchingSpecies.length > 0) return { ...grp, species: matchingSpecies };
+          return null;
+        })
+        .filter(Boolean);
+  return groups.slice().sort((a, b) => compareAlpha(a.group, b.group));
 });
 
 // ================= SPELLS & MARTIAL TECHNIQUES =================
@@ -1799,6 +1994,13 @@ if (getCurrentInstance()) {
 // Empty state check per active category
 const noResults = computed(() => {
   if (!searchQuery.value.trim()) return false;
+  if (activeCategory.value === 'sheets') {
+    return (
+      !filteredSheetsOverview.value &&
+      filteredSheetsSections.value.length === 0 &&
+      filteredSheetsQuickControls.value.length === 0
+    );
+  }
   if (activeCategory.value === 'spells') {
     return filteredSpellExamples.value.length === 0 && filteredMagnitudeTable.value.length === 0;
   }
@@ -1819,12 +2021,14 @@ const noResults = computed(() => {
       filteredPsaSummary.value.length === 0
     );
   }
+  if (activeCategory.value === 'species') {
+    return filteredPlayableSpecies.value.length === 0;
+  }
   if (activeCategory.value === 'archetypes') {
     return (
       !filteredArchetypesDoctrine.value &&
       filteredStandardArchetypes.value.length === 0 &&
-      filteredAlteredArchetypes.value.length === 0 &&
-      filteredPlayableSpecies.value.length === 0
+      filteredAlteredArchetypes.value.length === 0
     );
   }
   if (activeCategory.value === 'ranged') {
@@ -2561,6 +2765,87 @@ const noResults = computed(() => {
 
 .text-rose {
   color: #f87171 !important;
+}
+
+.psa-subnav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border, #30363d);
+  border-radius: 8px;
+}
+
+.psa-subnav-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary, #8b949e);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-right: 4px;
+}
+
+.psa-subnav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  background: rgba(200, 200, 200, 0.1);
+  border: 1px solid rgba(200, 200, 200, 0.3);
+  color: #c8c8c8;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.psa-subnav-btn:hover {
+  background: rgba(200, 200, 200, 0.18);
+  border-color: rgba(200, 200, 200, 0.5);
+}
+
+.psa-subnav-btn.martial {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
+
+.psa-subnav-btn.martial:hover {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(239, 68, 68, 0.65);
+}
+
+.psa-subnav-btn.mystic {
+  background: rgba(14, 165, 233, 0.14);
+  border-color: rgba(14, 165, 233, 0.4);
+  color: #7dd3fc;
+}
+
+.psa-subnav-btn.mystic:hover {
+  background: rgba(14, 165, 233, 0.24);
+  border-color: rgba(14, 165, 233, 0.65);
+}
+
+.psa-subnav-btn.theurgy {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: #86efac;
+}
+
+.psa-subnav-btn.theurgy:hover {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: rgba(16, 185, 129, 0.65);
+}
+
+.psa-area-section {
+  scroll-margin-top: 16px;
 }
 
 .psa-badge {
@@ -3314,11 +3599,6 @@ const noResults = computed(() => {
   font-weight: 600;
   color: var(--text-primary);
   flex: 1;
-}
-
-.skill-meta-pill {
-  font-size: 10px;
-  color: var(--text-secondary);
 }
 
 .skill-cost-badge {

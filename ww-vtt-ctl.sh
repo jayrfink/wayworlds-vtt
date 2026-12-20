@@ -17,6 +17,7 @@ set -euo pipefail
 
 CONTAINER_NAME="ww-vtt-dev"
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CAFFEINATE_PID_FILE="${WW_VTT_CAFFEINATE_PID_FILE:-/tmp/ww-vtt-caffeinate.pid}"
 
 # Color output helpers (if terminal attached)
 if [ -t 1 ]; then
@@ -141,6 +142,76 @@ shutdown_orbstack() {
   fi
 }
 
+has_caffeinate() {
+  command -v caffeinate >/dev/null 2>&1
+}
+
+is_caffeinate_running() {
+  if [ ! -f "$CAFFEINATE_PID_FILE" ]; then
+    return 1
+  fi
+  local pid
+  pid="$(tr -d '[:space:]' < "$CAFFEINATE_PID_FILE" 2>/dev/null || true)"
+  if ! [[ "$pid" =~ ^[0-9]+$ ]]; then
+    return 1
+  fi
+  if ! kill -0 "$pid" 2>/dev/null; then
+    return 1
+  fi
+  # Verify PID is actually a caffeinate process (guards against recycled PIDs)
+  local cmd
+  cmd="$(ps -p "$pid" -o comm= 2>/dev/null || true)"
+  case "$cmd" in
+    *caffeinate*)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+start_caffeinate() {
+  if ! has_caffeinate; then
+    return 0
+  fi
+
+  if is_caffeinate_running; then
+    return 0
+  fi
+
+  rm -f "$CAFFEINATE_PID_FILE"
+  nohup caffeinate -i -s </dev/null >/dev/null 2>&1 &
+  local pid=$!
+  echo "$pid" > "$CAFFEINATE_PID_FILE"
+
+  if is_caffeinate_running; then
+    log_success "Sleep prevention active (caffeinate -i -s, PID ${pid})."
+  else
+    rm -f "$CAFFEINATE_PID_FILE"
+    log_warn "Failed to start caffeinate sleep prevention."
+  fi
+}
+
+stop_caffeinate() {
+  if [ ! -f "$CAFFEINATE_PID_FILE" ]; then
+    return 0
+  fi
+
+  local pid
+  pid="$(tr -d '[:space:]' < "$CAFFEINATE_PID_FILE" 2>/dev/null || true)"
+  if is_caffeinate_running; then
+    log_info "Stopping sleep prevention (caffeinate PID ${pid})..."
+    kill "$pid" 2>/dev/null || true
+    sleep 0.2
+    if is_caffeinate_running; then
+      kill -9 "$pid" 2>/dev/null || true
+    fi
+    log_success "Sleep prevention stopped."
+  fi
+  rm -f "$CAFFEINATE_PID_FILE"
+}
+
 ensure_docker() {
   ensure_orbstack_running
 
@@ -207,6 +278,7 @@ start_backend() {
   ensure_container
   if is_backend_running; then
     log_warn "Backend server is already running (port 3000)."
+    start_caffeinate
     return 0
   fi
 
@@ -226,6 +298,7 @@ start_backend() {
 
   if is_backend_running; then
     log_success "Backend server started successfully (port 3000)."
+    start_caffeinate
   else
     log_error "Backend server failed to start. Check logs with: ./ww-vtt-ctl.sh logs backend"
     return 1
@@ -236,6 +309,7 @@ start_frontend() {
   ensure_container
   if is_frontend_running; then
     log_warn "Frontend server is already running (port 3001)."
+    start_caffeinate
     return 0
   fi
 
@@ -255,6 +329,7 @@ start_frontend() {
 
   if is_frontend_running; then
     log_success "Frontend server started successfully (port 3001)."
+    start_caffeinate
   else
     log_error "Frontend server failed to start. Check logs with: ./ww-vtt-ctl.sh logs frontend"
     return 1
@@ -264,11 +339,15 @@ start_frontend() {
 stop_backend() {
   if ! is_container_running; then
     log_warn "Container '${CONTAINER_NAME}' is not running."
+    stop_caffeinate
     return 0
   fi
 
   if ! is_backend_running; then
     log_warn "Backend server is not running."
+    if ! is_frontend_running; then
+      stop_caffeinate
+    fi
     return 0
   fi
 
@@ -280,16 +359,23 @@ stop_backend() {
     docker exec "$CONTAINER_NAME" pkill -9 -f "node.*src/index\.js" || true
   fi
   log_success "Backend server stopped."
+  if ! is_frontend_running; then
+    stop_caffeinate
+  fi
 }
 
 stop_frontend() {
   if ! is_container_running; then
     log_warn "Container '${CONTAINER_NAME}' is not running."
+    stop_caffeinate
     return 0
   fi
 
   if ! is_frontend_running; then
     log_warn "Frontend server is not running."
+    if ! is_backend_running; then
+      stop_caffeinate
+    fi
     return 0
   fi
 
@@ -302,12 +388,16 @@ stop_frontend() {
     docker exec "$CONTAINER_NAME" pkill -9 -f "vite" || true
   fi
   log_success "Frontend server stopped."
+  if ! is_backend_running; then
+    stop_caffeinate
+  fi
 }
 
 start_all() {
   log_info "Starting all servers..."
   start_backend
   start_frontend
+  start_caffeinate
   log_success "All servers started."
 }
 
@@ -322,6 +412,7 @@ stop_all() {
   else
     log_info "Container '${CONTAINER_NAME}' is already stopped."
   fi
+  stop_caffeinate
   shutdown_orbstack
 }
 
@@ -356,6 +447,19 @@ show_status() {
 
   # 1. Container & Services Status
   echo -e "\n${C_BOLD}[SERVICES]${C_RESET}"
+  print_caffeinate_status() {
+    if ! has_caffeinate; then
+      return 0
+    fi
+    if is_caffeinate_running; then
+      local c_pid
+      c_pid="$(tr -d '[:space:]' < "$CAFFEINATE_PID_FILE" 2>/dev/null || echo "unknown")"
+      echo -e "  Sleep Prevention:            ${C_GREEN}ACTIVE${C_RESET} (caffeinate -i -s, PID: ${c_pid})"
+    else
+      echo -e "  Sleep Prevention:            ${C_GRAY}INACTIVE${C_RESET}"
+    fi
+  }
+
   if has_orbstack; then
     local orb_st orb_st_upper
     orb_st="$(get_orbstack_status)"
@@ -365,6 +469,7 @@ show_status() {
       echo -e "  Container (${CONTAINER_NAME}):     ${C_RED}STOPPED${C_RESET}"
       echo -e "  Backend API (port 3000):     ${C_RED}STOPPED${C_RESET}"
       echo -e "  Frontend UI (port 3001):     ${C_RED}STOPPED${C_RESET}"
+      print_caffeinate_status
       echo -e "\n======================================================"
       return 0
     else
@@ -377,6 +482,7 @@ show_status() {
     echo -e "  Container (${CONTAINER_NAME}):     ${C_RED}STOPPED${C_RESET}"
     echo -e "  Backend API (port 3000):     ${C_RED}STOPPED${C_RESET}"
     echo -e "  Frontend UI (port 3001):     ${C_RED}STOPPED${C_RESET}"
+    print_caffeinate_status
     echo -e "\n======================================================"
     return 0
   fi
@@ -406,6 +512,7 @@ show_status() {
   else
     echo -e "  Frontend UI (port 3001):     ${C_RED}STOPPED${C_RESET}"
   fi
+  print_caffeinate_status
 
   # 2. Network Connections & Sockets
   echo -e "\n${C_BOLD}[ACTIVE NETWORK CONNECTIONS]${C_RESET}"

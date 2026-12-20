@@ -230,7 +230,7 @@ function buildChapters({ ref, rules, spells, inventoryItems, vehicles, lore, man
         [
           ['<strong>STA</strong>', 'Stamina: your health pool. Also fuel for Blood and Warg powers.'],
           ['<strong>ESS</strong>', 'Essence: the energy pool that fuels spells and Ki techniques.'],
-          ['<strong>PSA</strong>', 'Primary System Area: Martial, Mystic or Theurgy. Skills in your PSA cost half as much XP to advance.'],
+          ['<strong>PSA</strong>', 'Primary Skill Area: Martial, Mystic or Theurgy. Skills in your PSA cost half as much XP to advance.'],
           ['<strong>IM</strong>', 'Initiative Modifier, added to your 1d10 initiative roll.'],
           ['<strong>Target %</strong>', 'Your chance of success on a d100 check, from the formula above.'],
           ['<strong>Cast Tier</strong>', 'The power level of a spell or technique, from Tier 0 (cantrips) up to Tier 6.'],
@@ -340,8 +340,8 @@ function buildChapters({ ref, rules, spells, inventoryItems, vehicles, lore, man
   // ---- 5. PSA & skills --------------------------------------------------------
   add(
     'Part I · Creating Your Character',
-    'Primary System Areas & Skills',
-    'Choose one Primary System Area (Martial, Mystic or Theurgy). Skills in your PSA advance at half the XP cost of skills outside it.',
+    'Primary Skill Areas & Skills',
+    'Choose one Primary Skill Area (Martial, Mystic or Theurgy). Skills in your PSA advance at half the XP cost of skills outside it.',
     [
       banner('🛡️', PSA.overview.title, PSA.overview.formula, PSA.overview.description),
       sectionHead('Advancement', 'XP Point-Buy Table (Levels 1–6)'),
@@ -400,7 +400,7 @@ function buildChapters({ ref, rules, spells, inventoryItems, vehicles, lore, man
     `<ol class="arch-skills">${a.skills
       .map(
         (s) =>
-          `<li><span class="rank">${s.rank}</span><span class="sk-name">${esc(s.name)}</span><span class="sk-type">${esc(s.type)}</span><span class="${s.inPsa ? 'in-psa' : 'out-psa'}">${s.inPsa ? 'In-PSA' : 'Out-of-PSA'}</span></li>`
+          `<li><span class="rank">${s.rank}</span><span class="sk-name">${esc(s.name)}</span><span class="${s.inPsa ? 'in-psa' : 'out-psa'}">${s.inPsa ? 'In-PSA' : 'Out-of-PSA'}</span></li>`
       )
       .join('')}</ol></div>`;
 
@@ -804,7 +804,7 @@ function buildChapters({ ref, rules, spells, inventoryItems, vehicles, lore, man
         ['View', 'How Players Use It at the Table'],
         [
           ['<strong>World VTT (Overland Atlas)</strong>', 'Tracks your party’s overland journey across UlvWylde. Use the <strong>World Marker Inspector</strong> on the right to locate your party pin, camps, settlements, and adventure sites, and use the <strong>Ruler</strong> tool to measure hex travel distances in miles before setting out.'],
-          ['<strong>Guides (In-App Compendium)</strong>', 'Click any category tab (<em>Primary Attributes</em>, <em>Primary System Areas</em>, <em>Archetypes</em>, <em>Spells/Martial Techniques</em>, <em>Ranged Weapon Combat</em>, <em>Melee Combat</em>, <em>Overland</em>) or type into <code>Filter rules &amp; tables...</code> to look up modifiers, weapon stats, or spell examples without leaving the table.'],
+          ['<strong>Guides (In-App Compendium)</strong>', 'Click any category tab (<em>Primary Attributes</em>, <em>Primary Skill Areas</em>, <em>Species</em>, <em>Archetypes</em>, <em>Spells/Martial Techniques</em>, <em>Ranged Weapon Combat</em>, <em>Melee Combat</em>, <em>Overland</em>) or type into <code>Filter rules &amp; tables...</code> to look up modifiers, weapon stats, or spell examples without leaving the table.'],
         ],
         { widths: ['26%', '74%'] }
       ),
@@ -815,7 +815,7 @@ function buildChapters({ ref, rules, spells, inventoryItems, vehicles, lore, man
   add(
     'Appendix',
     'Skills & Traditions Reference',
-    `Every skill and tradition in one place (${PSA.summaryTable.length} total), sorted by Primary System Area.`,
+    `Every skill and tradition in one place (${PSA.summaryTable.length} total), sorted by Primary Skill Area.`,
     psaOrder
       .map((p) => {
         const list = PSA.summaryTable.filter((r) => r.psa === p);

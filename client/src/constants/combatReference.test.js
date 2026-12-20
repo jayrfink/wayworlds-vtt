@@ -147,6 +147,26 @@ describe('combatReference', () => {
         expect(m).toHaveProperty('notes');
       });
     });
+
+    it('includes the Dodge / Brace defense mechanic on both Melee and Ranged combat guides and nowhere else', () => {
+      const rangedEntry = RANGED_COMBAT_REF.modifiers.find((m) => m.condition === 'Dodge / Brace (Defense Action)');
+      const meleeEntry = MELEE_COMBAT_REF.modifiers.find((m) => m.situation === 'Dodge / Brace (Defense Action)');
+
+      expect(rangedEntry).toBeDefined();
+      expect(meleeEntry).toBeDefined();
+      for (const entry of [rangedEntry, meleeEntry]) {
+        expect(entry.modifier).toContain('1/2 RS');
+        expect(entry.notes).toContain('Taken as an Action on your turn');
+        expect(entry.notes).toContain('1/2 their RS');
+        expect(entry.notes).toContain('-10% at Tier 1');
+        expect(entry.notes).toContain('+5% per Tier');
+      }
+
+      // Ensure Dodge / Brace is NOT added to non-combat reference guides
+      for (const otherRef of [ADDITIONAL_RULES_REF, ATTRIBUTES_RULES_REF, PSA_RULES_REF, ARCHETYPES_RULES_REF]) {
+        expect(JSON.stringify(otherRef)).not.toContain('Dodge / Brace');
+      }
+    });
   });
 
   describe('ADDITIONAL_RULES_REF', () => {
@@ -199,7 +219,7 @@ describe('combatReference', () => {
   });
 
   describe('PSA_RULES_REF', () => {
-    it('exports all 3 Primary System Areas with secular skills and traditions', () => {
+    it('exports all 3 Primary Skill Areas with secular skills and traditions', () => {
       expect(PSA_RULES_REF.overview).toBeDefined();
       expect(PSA_RULES_REF.xpTable.length).toBe(6);
       expect(PSA_RULES_REF.characterTiers.length).toBe(5);

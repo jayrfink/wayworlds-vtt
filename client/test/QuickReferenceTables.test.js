@@ -152,12 +152,24 @@ describe('QuickReferenceTables.vue', () => {
     });
   });
 
-  describe('Primary System Areas (PSA) Tab', () => {
+  describe('Primary Skill Areas (PSA) Tab', () => {
     it('renders PSA overview banner, XP point-buy table, character tier benchmarks, and areas', async () => {
       const html = await renderComponent({ initialCategory: 'psa' });
 
+      // Sub-navigation menu positioned at the top just above the Universal XP Costs overview banner
+      expect(html).toContain('class="psa-subnav"');
+      expect(html).toContain('href="#psa-area-martial"');
+      expect(html).toContain('href="#psa-area-mystic"');
+      expect(html).toContain('href="#psa-area-theurgy"');
+      expect(html).toContain('id="psa-area-martial"');
+      expect(html).toContain('id="psa-area-mystic"');
+      expect(html).toContain('id="psa-area-theurgy"');
+      expect(html.indexOf('class="psa-subnav"')).toBeLessThan(
+        html.indexOf('Primary Skill Area (PSA) Doctrine &amp; Universal XP Costs')
+      );
+
       // Overview banner
-      expect(html).toContain('Primary System Area (PSA) Doctrine &amp; Universal XP Costs');
+      expect(html).toContain('Primary Skill Area (PSA) Doctrine &amp; Universal XP Costs');
       expect(html).toContain('In-PSA: Next Level × 3 XP | Out-of-PSA: Next Level × 6 XP (2× Multiplier)');
 
       // XP Progression Table
@@ -301,6 +313,11 @@ describe('QuickReferenceTables.vue', () => {
       expect(html).toContain('In-PSA (3 XP)');
       expect(html).toContain('Out-of-PSA (6 XP)');
 
+      // Archetype cards omit confusing "(Tradition)" / "(Secular)" labels before PSA badges
+      expect(html).not.toContain('skill-meta-pill');
+      expect(html).not.toContain('(Tradition)');
+      expect(html).not.toContain('(Secular)');
+
       // Wizard: Arcane, Lore & Arcana, Defense & Shield
       expect(html).toContain('Arcane');
       expect(html).toContain('Lore &amp; Arcana');
@@ -330,8 +347,41 @@ describe('QuickReferenceTables.vue', () => {
       expect(html).toContain('Tiger');
     });
 
-    it('renders Playable Lineages & Species blurbs with traits and setting lore', async () => {
+    it('does not render Playable Lineages & Species tables inside the Archetypes tab', async () => {
       const html = await renderComponent({ initialCategory: 'archetypes' });
+      expect(html).not.toContain('Playable Lineages &amp; Species');
+      expect(html).not.toContain('The Norn (Elven, Dwarven &amp; Wendhya Lineages)');
+    });
+
+    it('filters archetypes when search query is entered', async () => {
+      const html = await renderComponent({
+        initialCategory: 'archetypes',
+        initialSearch: 'Necromancer',
+      });
+
+      expect(html).toContain('Necromancer');
+      expect(html).not.toContain('Martial Artist');
+    });
+
+    it('contains no occurrences of the forbidden baseline species word in rendered Archetypes tab', async () => {
+      const html = await renderComponent({ initialCategory: 'archetypes' });
+      expect(html.toLowerCase()).not.toMatch(/\bhumans?\b/);
+      expect(html.toLowerCase()).not.toMatch(/\bhumanoid\b/);
+    });
+  });
+
+  describe('Species Tab', () => {
+    it('renders the Species tab button with icon and label', async () => {
+      const html = await renderComponent();
+      expect(html).toContain('Species');
+      expect(html).toContain('👥');
+    });
+
+    it('renders Playable Lineages & Species blurbs with traits, setting lore, and Altered Species Origin Rule', async () => {
+      const html = await renderComponent({ initialCategory: 'species' });
+
+      expect(html).toContain('Altered Species Origin Rule');
+      expect(html).toContain('Playable Lineages &amp; Species');
 
       // Lineage Groups
       expect(html).toContain('The Norn (Elven, Dwarven &amp; Wendhya Lineages)');
@@ -357,20 +407,79 @@ describe('QuickReferenceTables.vue', () => {
       expect(html).toContain('Lycan');
     });
 
-    it('filters archetypes when search query is entered', async () => {
+    it('filters species when search query is entered', async () => {
       const html = await renderComponent({
-        initialCategory: 'archetypes',
-        initialSearch: 'Necromancer',
+        initialCategory: 'species',
+        initialSearch: 'Weirgoth',
       });
 
-      expect(html).toContain('Necromancer');
-      expect(html).not.toContain('Martial Artist');
+      expect(html).toContain('Weirgoth Dwarf');
+      expect(html).not.toContain('Sylvan Elf');
     });
 
-    it('contains no occurrences of the word human in rendered Archetypes tab', async () => {
-      const html = await renderComponent({ initialCategory: 'archetypes' });
-      expect(html.toLowerCase()).not.toMatch(/\bhumans?\b/);
-      expect(html.toLowerCase()).not.toMatch(/\bhumanoid\b/);
+    it('sorts Archetypes cards and Playable Lineages & Species boxes in alphabetical order', async () => {
+      const archHtml = await renderComponent({ initialCategory: 'archetypes' });
+      const archNames = Array.from(archHtml.matchAll(/<h3 class="archetype-name"[^>]*>([^<]+)<\/h3>/g)).map((m) => m[1].trim());
+      // Standard archetypes come first (21 cards), followed by Altered archetypes (7 cards)
+      const standardNames = archNames.slice(0, 21);
+      const alteredNames = archNames.slice(21);
+      expect(standardNames).toEqual(standardNames.slice().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+      expect(alteredNames).toEqual(alteredNames.slice().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+
+      const speciesHtml = await renderComponent({ initialCategory: 'species' });
+      const groupTitles = Array.from(speciesHtml.matchAll(/<h3 class="species-group-title"[^>]*>([^<]+)<\/h3>/g)).map((m) => m[1].trim());
+      expect(groupTitles.length).toBeGreaterThan(1);
+      expect(groupTitles).toEqual(groupTitles.slice().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+    });
+  });
+
+  describe('Character Sheets Guide Tab', () => {
+    it('renders Character Sheets tab in the guide navigation bar', async () => {
+      const html = await renderComponent();
+      expect(html).toContain('Character Sheets');
+      expect(html).toContain('📋');
+    });
+
+    it('renders overview, quick-jump nav, all sheet walkthrough sections, and controls reference table', async () => {
+      const html = await renderComponent({ initialCategory: 'sheets' });
+
+      expect(html).toContain('Using Wayworlds Character Sheets');
+      expect(html).toContain('sheet-guide-subnav');
+      expect(html).toContain('href="#sheet-guide-header"');
+      expect(html).toContain('href="#sheet-guide-trackers"');
+      expect(html).toContain('href="#sheet-guide-skills"');
+      expect(html).toContain('href="#sheet-guide-inventory"');
+      expect(html).toContain('href="#sheet-guide-grimoire"');
+      expect(html).toContain('href="#sheet-guide-controls"');
+
+      // Walkthrough sections
+      expect(html).toContain('Sidebar, Portrait &amp; Sheet Header');
+      expect(html).toContain('Primary Attributes &amp; Resource Trackers');
+      expect(html).toContain('Combat Action Rolls &amp; Skills');
+      expect(html).toContain('Inventory, Equipment Catalog &amp; Forge');
+      expect(html).toContain('Grimoire, Martial Techniques &amp; Notes');
+
+      // Key sheet features covered
+      expect(html).toContain('Dmg / Heal');
+      expect(html).toContain('Spend / Charge');
+      expect(html).toContain('Color Scheme &amp; Background');
+      expect(html).toContain('Buttons &amp; Controls Quick Reference');
+      expect(html).toContain('+ Add Note Panel');
+    });
+
+    it('filters Character Sheets guide when search query is entered and shows empty state when unmatched', async () => {
+      const filteredHtml = await renderComponent({
+        initialCategory: 'sheets',
+        initialSearch: 'Grimoire',
+      });
+      expect(filteredHtml).toContain('Grimoire');
+      expect(filteredHtml).not.toContain('Download Sheet (.txt)');
+
+      const emptyHtml = await renderComponent({
+        initialCategory: 'sheets',
+        initialSearch: 'NonExistentSheetTermXYZ',
+      });
+      expect(emptyHtml).toContain('No matching rules or tables found');
     });
   });
 

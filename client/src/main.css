@@ -1227,11 +1227,15 @@ input[type="file"]::-webkit-file-upload-button:hover {
 #dice-box,
 #dice-box *,
 #dice-canvas,
+#sheet-dice-box,
+#sheet-dice-box *,
+#sheet-dice-canvas,
 .dice-box-canvas {
   pointer-events: none !important;
 }
 
-#dice-box {
+#dice-box,
+#sheet-dice-box {
   overflow: hidden;
   contain: strict;
   transform: translateZ(0);
@@ -1239,7 +1243,8 @@ input[type="file"]::-webkit-file-upload-button:hover {
   backface-visibility: hidden;
 }
 
-#dice-box canvas {
+#dice-box canvas,
+#sheet-dice-box canvas {
   display: block;
   width: 100% !important;
   height: 100% !important;

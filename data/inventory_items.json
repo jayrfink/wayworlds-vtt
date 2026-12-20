@@ -3,90 +3,290 @@
     "name": "Dagger",
     "category": "Weapon",
     "weight_lbs": 1,
-    "damage_dice": "1d10",
-    "properties": "Finesse, Thrown (20/60 ft)",
-    "capabilities": "Damage: 1d10 | Finesse, Thrown (20/60 ft)"
+    "damage_dice": "1d10-2 + STR Mod",
+    "properties": "One-Handed, Light, Finesse (may use DEX), Thrown (20/40/60ft), Concealable, +5% Hit Bonus",
+    "capabilities": "Damage: 1d10-2 + STR Mod | One-Handed, Light, Finesse (may use DEX), Thrown (20/40/60ft), Concealable, +5% Hit Bonus"
+  },
+  {
+    "name": "Kunai",
+    "category": "Weapon",
+    "weight_lbs": 1,
+    "damage_dice": "1d10-2 + STR Mod",
+    "properties": "One-Handed, Light, Finesse (may use DEX), Thrown (20/40/60ft), Concealable, +5% Hit Bonus",
+    "capabilities": "Damage: 1d10-2 + STR Mod | One-Handed, Light, Finesse (may use DEX), Thrown (20/40/60ft), Concealable, +5% Hit Bonus"
   },
   {
     "name": "Shortsword",
     "category": "Weapon",
     "weight_lbs": 2,
-    "damage_dice": "1d10",
-    "properties": "Finesse, Light",
-    "capabilities": "Damage: 1d10 | Finesse, Light"
+    "damage_dice": "1d10 + STR Mod",
+    "properties": "One-Handed, Light, Finesse (may use DEX), +5% Hit Bonus; ideal for dual-wielding",
+    "capabilities": "Damage: 1d10 + STR Mod | One-Handed, Light, Finesse (may use DEX), +5% Hit Bonus; ideal for dual-wielding"
+  },
+  {
+    "name": "Scimitar",
+    "category": "Weapon",
+    "weight_lbs": 3,
+    "damage_dice": "1d10 + STR Mod",
+    "properties": "One-Handed, Light, Finesse (may use DEX), +5% Hit Bonus; ideal for dual-wielding",
+    "capabilities": "Damage: 1d10 + STR Mod | One-Handed, Light, Finesse (may use DEX), +5% Hit Bonus; ideal for dual-wielding"
+  },
+  {
+    "name": "Rapier",
+    "category": "Weapon",
+    "weight_lbs": 2,
+    "damage_dice": "1d10 + STR Mod",
+    "properties": "One-Handed, Finesse (may use DEX), Defensive (+5% Parry), +5% Hit Bonus",
+    "capabilities": "Damage: 1d10 + STR Mod | One-Handed, Finesse (may use DEX), Defensive (+5% Parry), +5% Hit Bonus"
+  },
+  {
+    "name": "Handaxe",
+    "category": "Weapon",
+    "weight_lbs": 2,
+    "damage_dice": "1d10 + STR Mod",
+    "properties": "One-Handed, Light, Thrown (20/40/60ft)",
+    "capabilities": "Damage: 1d10 + STR Mod | One-Handed, Light, Thrown (20/40/60ft)"
+  },
+  {
+    "name": "Light Hammer",
+    "category": "Weapon",
+    "weight_lbs": 2,
+    "damage_dice": "1d10 + STR Mod",
+    "properties": "One-Handed, Light, Thrown (20/40/60ft)",
+    "capabilities": "Damage: 1d10 + STR Mod | One-Handed, Light, Thrown (20/40/60ft)"
+  },
+  {
+    "name": "Sickle",
+    "category": "Weapon",
+    "weight_lbs": 2,
+    "damage_dice": "1d10 + STR Mod",
+    "properties": "One-Handed, Light, Thrown (20/40/60ft)",
+    "capabilities": "Damage: 1d10 + STR Mod | One-Handed, Light, Thrown (20/40/60ft)"
+  },
+  {
+    "name": "Club",
+    "category": "Weapon",
+    "weight_lbs": 3,
+    "damage_dice": "1d10 + STR Mod",
+    "properties": "Blunt",
+    "capabilities": "Damage: 1d10 + STR Mod | Blunt"
+  },
+  {
+    "name": "Mace",
+    "category": "Weapon",
+    "weight_lbs": 4,
+    "damage_dice": "1d10 + STR Mod",
+    "properties": "Blunt",
+    "capabilities": "Damage: 1d10 + STR Mod | Blunt"
+  },
+  {
+    "name": "Quarterstaff",
+    "category": "Weapon",
+    "weight_lbs": 4,
+    "damage_dice": "1d10 + STR Mod",
+    "properties": "Blunt, Versatile (1d10+2 Two-Handed), Defensive (+5% Parry)",
+    "capabilities": "Damage: 1d10 + STR Mod | Blunt, Versatile (1d10+2 Two-Handed), Defensive (+5% Parry)"
   },
   {
     "name": "Spear",
     "category": "Weapon",
-    "weight_lbs": 2,
-    "damage_dice": "1d10",
-    "properties": "Finesse, Light",
-    "capabilities": "Damage: 1d10 | Finesse, Light"
+    "weight_lbs": 3,
+    "damage_dice": "1d10 + STR Mod",
+    "properties": "Versatile (1d10+2 Two-Handed), Reach (10ft when Two-Handed), Thrown (20/40/60ft)",
+    "capabilities": "Damage: 1d10 + STR Mod | Versatile (1d10+2 Two-Handed), Reach (10ft when Two-Handed), Thrown (20/40/60ft)"
   },
   {
     "name": "Longsword",
     "category": "Weapon",
     "weight_lbs": 3,
-    "damage_dice": "2d10",
-    "properties": "Versatile (3d10)",
-    "capabilities": "Damage: 2d10 (1H) / 3d10 (2H) | Versatile (3d10)"
-  },
-  {
-    "name": "BattleAxe",
-    "category": "Weapon",
-    "weight_lbs": 3,
-    "damage_dice": "2d10",
-    "properties": "Versatile (3d10)",
-    "capabilities": "Damage: 2d10 (1H) / 3d10 (2H) | Versatile (3d10)"
+    "damage_dice": "2d10 (1H) / 3d10 (2H) + STR Mod",
+    "properties": "One-Handed (2d10), Versatile (3d10 Two-Handed), +5% Hit Bonus",
+    "capabilities": "Damage: 2d10 (1H) / 3d10 (2H) + STR Mod | One-Handed (2d10), Versatile (3d10 Two-Handed), +5% Hit Bonus"
   },
   {
     "name": "Broadsword",
     "category": "Weapon",
     "weight_lbs": 3,
-    "damage_dice": "2d10 (1-Handed) / 3d10 (2-Handed)",
-    "properties": "Martial, Versatile (switches between 2d10 and 3d10 when wielded in two hands)",
-    "capabilities": "Damage: 2d10 (1H) / 3d10 (2H) | Martial, Versatile"
+    "damage_dice": "2d10 (1H) / 3d10 (2H) + STR Mod",
+    "properties": "One-Handed (2d10), Versatile (3d10 Two-Handed), +5% Hit Bonus",
+    "capabilities": "Damage: 2d10 (1H) / 3d10 (2H) + STR Mod | One-Handed (2d10), Versatile (3d10 Two-Handed), +5% Hit Bonus"
+  },
+  {
+    "name": "BattleAxe",
+    "category": "Weapon",
+    "weight_lbs": 4,
+    "damage_dice": "1d10+3 + STR Mod",
+    "properties": "One-Handed",
+    "capabilities": "Damage: 1d10+3 + STR Mod | One-Handed"
+  },
+  {
+    "name": "Warhammer",
+    "category": "Weapon",
+    "weight_lbs": 4,
+    "damage_dice": "1d10+3 + STR Mod",
+    "properties": "One-Handed; ignores 1 DR vs Heavy Armor",
+    "capabilities": "Damage: 1d10+3 + STR Mod | One-Handed; ignores 1 DR vs Heavy Armor"
+  },
+  {
+    "name": "Flail",
+    "category": "Weapon",
+    "weight_lbs": 4,
+    "damage_dice": "1d10+3 + STR Mod",
+    "properties": "One-Handed; ignores Shield bonus",
+    "capabilities": "Damage: 1d10+3 + STR Mod | One-Handed; ignores Shield bonus"
   },
   {
     "name": "Bastard Sword",
     "category": "Weapon",
-    "weight_lbs": 4.5,
-    "damage_dice": "2d10 (1-Handed w/ STR 55+) / 3d10 (2-Handed)",
-    "properties": "Martial, Versatile (heavy grip; 2d10 one-handed requires STR 55+, 3d10 two-handed)",
-    "capabilities": "Damage: 2d10 (1H w/ STR 55+) / 3d10 (2H) | Martial, Versatile"
+    "weight_lbs": 5,
+    "damage_dice": "2d10-1 + STR Mod",
+    "properties": "Versatile (One-Handed if STR >= 55; Two-Handed otherwise), +5% Hit Bonus",
+    "capabilities": "Damage: 2d10-1 + STR Mod | Versatile (One-Handed if STR >= 55; Two-Handed otherwise), +5% Hit Bonus"
   },
   {
     "name": "Greatsword",
     "category": "Weapon",
     "weight_lbs": 6,
-    "damage_dice": "3d10",
-    "properties": "Heavy, Two-Handed - Knock back opponent",
-    "capabilities": "Damage: 3d10 | Heavy, Two-Handed",
+    "damage_dice": "2d10+2 + STR Mod",
+    "properties": "Two-Handed, Heavy (Min STR 55), Cleave",
+    "capabilities": "Damage: 2d10+2 + STR Mod | Two-Handed, Heavy (Min STR 55), Cleave",
     "cost": 20
   },
   {
     "name": "Greataxe",
     "category": "Weapon",
+    "weight_lbs": 7,
+    "damage_dice": "2d10+2 + STR Mod",
+    "properties": "Two-Handed, Heavy (Min STR 55), Cleave",
+    "capabilities": "Damage: 2d10+2 + STR Mod | Two-Handed, Heavy (Min STR 55), Cleave"
+  },
+  {
+    "name": "Maul",
+    "category": "Weapon",
+    "weight_lbs": 10,
+    "damage_dice": "2d10+2 + STR Mod",
+    "properties": "Two-Handed, Heavy (Min STR 55), Cleave; ignores 2 DR vs Heavy Armor",
+    "capabilities": "Damage: 2d10+2 + STR Mod | Two-Handed, Heavy (Min STR 55), Cleave; ignores 2 DR vs Heavy Armor",
+    "cost": 5
+  },
+  {
+    "name": "Halberd",
+    "category": "Weapon",
     "weight_lbs": 6,
-    "damage_dice": "3d10",
-    "properties": "Heavy, Two-Handed",
-    "capabilities": "Damage: 3d10 | Heavy, Two-Handed"
+    "damage_dice": "2d10 + STR Mod",
+    "properties": "Two-Handed, Heavy (Min STR 55), Reach (10ft), Brace vs Charge (+2d10 damage)",
+    "capabilities": "Damage: 2d10 + STR Mod | Two-Handed, Heavy (Min STR 55), Reach (10ft), Brace vs Charge (+2d10 damage)"
+  },
+  {
+    "name": "Glaive",
+    "category": "Weapon",
+    "weight_lbs": 6,
+    "damage_dice": "2d10 + STR Mod",
+    "properties": "Two-Handed, Heavy (Min STR 55), Reach (10ft), Brace vs Charge (+2d10 damage)",
+    "capabilities": "Damage: 2d10 + STR Mod | Two-Handed, Heavy (Min STR 55), Reach (10ft), Brace vs Charge (+2d10 damage)"
+  },
+  {
+    "name": "Pike",
+    "category": "Weapon",
+    "weight_lbs": 8,
+    "damage_dice": "2d10 + STR Mod",
+    "properties": "Two-Handed, Heavy (Min STR 55), Reach (10ft), Brace vs Charge (+2d10 damage)",
+    "capabilities": "Damage: 2d10 + STR Mod | Two-Handed, Heavy (Min STR 55), Reach (10ft), Brace vs Charge (+2d10 damage)"
   },
   {
     "name": "Shortbow",
     "category": "Weapon",
     "weight_lbs": 2,
     "damage_dice": "1d10",
-    "properties": "Ranged (80/320 ft), Two-Handed",
-    "capabilities": "Damage: 1d10 | Ranged (80/320 ft), Two-Handed"
+    "properties": "Bow, Ranged (80/160/320 ft), Two-Handed; nimble hunting and skirmish bow",
+    "capabilities": "Damage: 1d10 | Bow, Ranged (80/160/320 ft), Two-Handed; nimble hunting and skirmish bow"
   },
   {
     "name": "Longbow",
     "category": "Weapon",
     "weight_lbs": 2,
     "damage_dice": "2d10",
-    "properties": "Ranged (150/600 ft), Two-Handed, Heavy",
-    "capabilities": "Damage: 2d10 | Ranged (150/600 ft), Two-Handed, Heavy"
+    "properties": "Bow, Ranged (150/300/600 ft), Two-Handed, Heavy (Min STR 50); war bow",
+    "capabilities": "Damage: 2d10 | Bow, Ranged (150/300/600 ft), Two-Handed, Heavy (Min STR 50); war bow"
+  },
+  {
+    "name": "Composite Bow",
+    "category": "Weapon",
+    "weight_lbs": 2,
+    "damage_dice": "2d10+2",
+    "properties": "Bow, Ranged (120/240/480 ft), Two-Handed, Heavy (Min STR 55); recurve horn-and-sinew bow; usable mounted",
+    "capabilities": "Damage: 2d10+2 | Bow, Ranged (120/240/480 ft), Two-Handed, Heavy (Min STR 55); recurve horn-and-sinew bow; usable mounted"
+  },
+  {
+    "name": "Light Crossbow",
+    "category": "Weapon",
+    "weight_lbs": 5,
+    "damage_dice": "2d10",
+    "properties": "Crossbow, Ranged (80/160/320 ft), Two-Handed, Loading (1 Action to reload)",
+    "capabilities": "Damage: 2d10 | Crossbow, Ranged (80/160/320 ft), Two-Handed, Loading (1 Action to reload)"
+  },
+  {
+    "name": "Heavy Crossbow",
+    "category": "Weapon",
+    "weight_lbs": 10,
+    "damage_dice": "3d10",
+    "properties": "Crossbow, Ranged (100/200/400 ft), Two-Handed, Heavy, Loading (Full Round), Armor Piercing (ignores 2 DR)",
+    "capabilities": "Damage: 3d10 | Crossbow, Ranged (100/200/400 ft), Two-Handed, Heavy, Loading (Full Round), Armor Piercing (ignores 2 DR)"
+  },
+  {
+    "name": "Hand Crossbow",
+    "category": "Weapon",
+    "weight_lbs": 3,
+    "damage_dice": "1d10",
+    "properties": "Crossbow, Ranged (30/60/120 ft), One-Handed, Light, Loading (1 Action to reload)",
+    "capabilities": "Damage: 1d10 | Crossbow, Ranged (30/60/120 ft), One-Handed, Light, Loading (1 Action to reload)"
+  },
+  {
+    "name": "Sling",
+    "category": "Weapon",
+    "weight_lbs": 0.5,
+    "damage_dice": "1d10-1",
+    "properties": "Sling, Ranged (30/60/120 ft), One-Handed, Blunt; hurls lead bullets or smooth stones",
+    "capabilities": "Damage: 1d10-1 | Sling, Ranged (30/60/120 ft), One-Handed, Blunt; hurls lead bullets or smooth stones"
+  },
+  {
+    "name": "Javelin",
+    "category": "Weapon",
+    "weight_lbs": 2,
+    "damage_dice": "1d10 + STR Mod",
+    "properties": "Thrown (30/60/120 ft) or Melee; adds melee STR Damage Modifier",
+    "capabilities": "Damage: 1d10 + STR Mod | Thrown (30/60/120 ft) or Melee; adds melee STR Damage Modifier"
+  },
+  {
+    "name": "Throwing Axe",
+    "category": "Weapon",
+    "weight_lbs": 2,
+    "damage_dice": "1d10 + STR Mod",
+    "properties": "One-Handed, Light, Thrown (20/40/60 ft); adds melee STR Damage Modifier",
+    "capabilities": "Damage: 1d10 + STR Mod | One-Handed, Light, Thrown (20/40/60 ft); adds melee STR Damage Modifier"
+  },
+  {
+    "name": "Dart",
+    "category": "Weapon",
+    "weight_lbs": 0.25,
+    "damage_dice": "1d10/2 + STR Mod",
+    "properties": "Thrown (20/40/60 ft), One-Handed, Light, Finesse; weighted throwing dart",
+    "capabilities": "Damage: 1d10/2 + STR Mod | Thrown (20/40/60 ft), One-Handed, Light, Finesse; weighted throwing dart"
+  },
+  {
+    "name": "Bolas / Entangling Net",
+    "category": "Weapon",
+    "weight_lbs": 3,
+    "damage_dice": "1d10/2 (Snare)",
+    "properties": "Thrown (15/30/45 ft), Entangling; on hit, target is Restrained until freed (1 Action STR/DEX check)",
+    "capabilities": "Damage: 1d10/2 (Snare) | Thrown (15/30/45 ft), Entangling; on hit, target is Restrained until freed (1 Action STR/DEX check)"
+  },
+  {
+    "name": "Dual Scimitar",
+    "category": "Weapon",
+    "weight_lbs": 2,
+    "properties": "Slash, Pommel Bash",
+    "damage_dice": "2d10"
   },
   {
     "name": "Padded Armor",
@@ -201,21 +401,6 @@
     "properties": "Tradecraft repairs etc"
   },
   {
-    "name": "Quarterstaff",
-    "category": "Weapon",
-    "weight_lbs": 2,
-    "properties": "Pole Arm",
-    "capabilities": "Damage: 1d10 | Pole Arm",
-    "damage_dice": "1d10"
-  },
-  {
-    "name": "Dual Scimitar",
-    "category": "Weapon",
-    "weight_lbs": 2,
-    "properties": "Slash, Pommel Bash",
-    "damage_dice": "2d10"
-  },
-  {
     "name": "Adventuring Clothes",
     "category": "Gear",
     "weight_lbs": 1,
@@ -256,13 +441,5 @@
     "weight_lbs": 1,
     "properties": "Liquid Storage/Carry",
     "cost": 2
-  },
-  {
-    "name": "Maul",
-    "category": "Weapon",
-    "weight_lbs": 2.2,
-    "properties": "Crushing",
-    "damage_dice": "3d10",
-    "cost": 5
   }
 ]

@@ -11,6 +11,30 @@
 export const FOG_SHAPE_CIRCLE = 0;
 export const FOG_SHAPE_SQUARE = 1;
 
+/** Default opaque player fog color matching --bg-primary VTT canvas backdrop. */
+export const DEFAULT_PLAYER_FOG_COLOR = '#0d0f12';
+/** Default translucent GM fog tint so the GM can distinguish map boundaries and hidden regions. */
+export const DEFAULT_GM_FOG_COLOR = '#05070a';
+
+/**
+ * Resolves the live opaque CSS background color of a VTT canvas container so player fog
+ * matches the empty VTT backdrop outside the map pixel-for-pixel.
+ */
+export function resolveVttBackdropColor(containerEl, fallback = DEFAULT_PLAYER_FOG_COLOR) {
+  if (!containerEl || typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
+    return fallback;
+  }
+  try {
+    const bg = window.getComputedStyle(containerEl).backgroundColor;
+    if (!bg || bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)') {
+      return fallback;
+    }
+    return bg;
+  } catch {
+    return fallback;
+  }
+}
+
 /** Hard cap so fog_data always fits inside the default 100 KB API body limit (~18 bytes per stamp). */
 export const MAX_FOG_STAMPS = 4000;
 
@@ -97,18 +121,25 @@ export function traceFogStamp(ctx, stamp) {
 /**
  * Draw the fog layer. `scratch` is a reusable offscreen canvas the same size as the
  * main canvas. `transform` is the world->device matrix [a, b, c, d, e, f] used by the
- * main canvas. GMs get a translucent fog so they can still see the map; players get
- * an opaque fog.
+ * main canvas. GMs get a translucent fog bounded to the map; players get opaque fog
+ * matching the surrounding VTT backdrop across the full viewport so map size and edges
+ * cannot be inferred from fog boundaries.
  */
-export function drawFogLayer({ ctx, scratch, transform, mapW, mapH, stamps, isGm }) {
+export function drawFogLayer({ ctx, scratch, transform, mapW, mapH, stamps, isGm, fogColor }) {
   const sctx = scratch.getContext('2d');
   sctx.setTransform(1, 0, 0, 1, 0, 0);
   sctx.globalCompositeOperation = 'source-over';
   sctx.clearRect(0, 0, scratch.width, scratch.height);
 
-  sctx.setTransform(...transform);
-  sctx.fillStyle = '#05070a';
-  sctx.fillRect(0, 0, mapW, mapH);
+  if (isGm) {
+    sctx.setTransform(...transform);
+    sctx.fillStyle = fogColor || DEFAULT_GM_FOG_COLOR;
+    sctx.fillRect(0, 0, mapW, mapH);
+  } else {
+    sctx.fillStyle = fogColor || DEFAULT_PLAYER_FOG_COLOR;
+    sctx.fillRect(0, 0, scratch.width, scratch.height);
+    sctx.setTransform(...transform);
+  }
 
   if (stamps.length) {
     sctx.globalCompositeOperation = 'destination-out';

@@ -1021,13 +1021,17 @@ const filteredEquipmentList = computed(() => {
       list = list.filter(i => i.category === activeEquipmentCategory.value);
     }
   }
-  if (!equipmentSearchQuery.value) return list;
-  const q = equipmentSearchQuery.value.toLowerCase().trim();
-  return list.filter(i =>
-    (i.name && i.name.toLowerCase().includes(q)) ||
-    (i.category && i.category.toLowerCase().includes(q)) ||
-    (i.properties && i.properties.toLowerCase().includes(q)) ||
-    (i.capabilities && i.capabilities.toLowerCase().includes(q))
+  if (equipmentSearchQuery.value) {
+    const q = equipmentSearchQuery.value.toLowerCase().trim();
+    list = list.filter(i =>
+      (i.name && i.name.toLowerCase().includes(q)) ||
+      (i.category && i.category.toLowerCase().includes(q)) ||
+      (i.properties && i.properties.toLowerCase().includes(q)) ||
+      (i.capabilities && i.capabilities.toLowerCase().includes(q))
+    );
+  }
+  return list.slice().sort((a, b) =>
+    String(a?.name || '').localeCompare(String(b?.name || ''), undefined, { sensitivity: 'base' })
   );
 });
 

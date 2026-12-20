@@ -210,11 +210,11 @@ describe('Skills Card Strike & Shoot Action Buttons', () => {
     expect(sheetContent).toMatch(/\.combat-actions-bar\s*\{[\s\S]*?flex-wrap:\s*nowrap;/);
   });
 
-  it('styles Strike, Shoot, Cast, +Lvl, % Die, and d10(s) buttons using character selected theme variables with consistent border, shading, and text', () => {
+  it('styles Strike, Shoot, Cast, +Lvl, % Die, d10(s), Color Scheme, Background, Dmg/Heal, and Spend/Charge to match the + Skill button style', () => {
     const sheetViewPath = path.resolve(__dirname, '../src/views/CharacterSheetsView.vue');
     const sheetContent = fs.readFileSync(sheetViewPath, 'utf8');
 
-    // Strike, Shoot, % Die, and d10(s) share btn-xp-upgrade and btn-combat-action
+    // Strike, Shoot, % Die, d10(s), +Lvl, and Cast share btn-xp-upgrade
     expect(sheetContent).toContain('class="btn-xp-upgrade btn-combat-action btn-strike-action"');
     expect(sheetContent).toContain('class="btn-xp-upgrade btn-combat-action btn-shoot-action"');
     expect(sheetContent).toContain('class="btn-xp-upgrade btn-combat-action btn-percentile-action"');
@@ -225,24 +225,41 @@ describe('Skills Card Strike & Shoot Action Buttons', () => {
     // Asserts Cast button has no icon
     expect(sheetContent).not.toMatch(/class="btn-xp-upgrade btn-cast-spell"[^>]*>\s*⚡\s*Cast/);
 
-    // Asserts .btn-xp-upgrade uses flat theme colors modeled after the grimoire damage box
-    expect(sheetContent).toMatch(/\.btn-xp-upgrade\s*\{[\s\S]*?background:\s*var\(--theme-surface-active/);
-    expect(sheetContent).toMatch(/\.btn-xp-upgrade\s*\{[\s\S]*?border:\s*1px solid var\(--theme-border-subtle/);
-    expect(sheetContent).toMatch(/\.btn-xp-upgrade\s*\{[\s\S]*?color:\s*var\(--theme-bright/);
-    expect(sheetContent).toMatch(/\.btn-xp-upgrade\s*\{[\s\S]*?box-shadow:\s*var\(--theme-glow-subtle\)/);
-    expect(sheetContent).toMatch(/\.btn-xp-upgrade:hover\s*\{[\s\S]*?background:\s*var\(--theme-surface-hover/);
+    // Asserts .btn-xp-upgrade matches + Skill color style
+    expect(sheetContent).toMatch(/\.btn-xp-upgrade\s*\{[\s\S]*?background:\s*rgba\(200,\s*200,\s*200,\s*0\.1\)/);
+    expect(sheetContent).toMatch(/\.btn-xp-upgrade\s*\{[\s\S]*?border:\s*1px solid rgba\(200,\s*200,\s*200,\s*0\.3\)/);
+    expect(sheetContent).toMatch(/\.btn-xp-upgrade\s*\{[\s\S]*?color:\s*#c8c8c8/);
+    expect(sheetContent).toMatch(/\.btn-xp-upgrade:hover:not\(:disabled\)\s*\{[\s\S]*?background:\s*rgba\(200,\s*200,\s*200,\s*0\.18\)/);
+
+    // Asserts Color Scheme / Background buttons match + Skill color style
+    expect(sheetContent).toMatch(/\.btn-char-color-scheme:not\(\.btn-sheet-visibility\)\s*\{[\s\S]*?background:\s*rgba\(200,\s*200,\s*200,\s*0\.1\)/);
+    expect(sheetContent).toMatch(/\.btn-char-color-scheme:not\(\.btn-sheet-visibility\)\s*\{[\s\S]*?border:\s*1px solid rgba\(200,\s*200,\s*200,\s*0\.3\)/);
+    expect(sheetContent).toMatch(/\.btn-char-color-scheme:not\(\.btn-sheet-visibility\)\s*\{[\s\S]*?color:\s*#c8c8c8/);
+
+    // Asserts Dmg / Heal and Spend / Charge share uniform width and + Skill color style
+    expect(sheetContent).toMatch(/\.btn-pool-popup-trigger\s*\{[\s\S]*?width:\s*112px;[\s\S]*?min-width:\s*112px;[\s\S]*?background:\s*rgba\(200,\s*200,\s*200,\s*0\.1\)/);
+    expect(sheetContent).toMatch(/\.btn-pool-popup-trigger\s*\{[\s\S]*?border:\s*1px solid rgba\(200,\s*200,\s*200,\s*0\.3\)/);
+    expect(sheetContent).toMatch(/\.btn-pool-popup-trigger\s*\{[\s\S]*?color:\s*#c8c8c8/);
   });
 
-  it('verifies RpgVttView triggers % and d10 dice box animation and HUD when roll originates from sheet', () => {
+  it('renders a local #sheet-dice-box overlay on CharacterSheetsView and never redirects sheet rolls to VTT', () => {
+    const sheetViewPath = path.resolve(__dirname, '../src/views/CharacterSheetsView.vue');
+    const sheetContent = fs.readFileSync(sheetViewPath, 'utf8');
     const rpgViewPath = path.resolve(__dirname, '../src/views/RpgVttView.vue');
     const rpgContent = fs.readFileSync(rpgViewPath, 'utf8');
 
-    // Asserts RpgVttView checks isFromSheet to display HUD and roll % dice
-    expect(rpgContent).toContain("roll.source === 'sheet' || roll.rollSummary?.source === 'sheet'");
-    expect(rpgContent).toContain("executeQueuedDiceRoll(diceBox, [");
-    expect(rpgContent).toContain("theme: 'custom-tens'");
-    expect(rpgContent).toContain("theme: 'custom-ones'");
-    expect(rpgContent).toContain("theme: 'custom-dmg'");
+    // CharacterSheetsView renders its own 3D dice container and executes queued 3D dice locally
+    expect(sheetContent).toContain('id="sheet-dice-box"');
+    expect(sheetContent).toContain('executeQueuedDiceRoll(diceBox, [');
+    expect(sheetContent).toContain("theme: 'custom-tens'");
+    expect(sheetContent).toContain("theme: 'custom-ones'");
+    expect(sheetContent).toContain("theme: 'custom-dmg'");
+    expect(sheetContent).not.toContain('requestVtt3dRoll');
+    expect(sheetContent).not.toContain('savePendingSheetVttRoll');
+
+    // RpgVttView does not hijack or replay sheet rolls on the VTT
+    expect(rpgContent).not.toContain('registerVtt3dRollResponder');
+    expect(rpgContent).not.toContain('consumePendingSheetVttRoll');
   });
 
   it('verifies RpgVttView imports saveDiceColors from diceColorManager.js', () => {
@@ -253,7 +270,7 @@ describe('Skills Card Strike & Shoot Action Buttons', () => {
     expect(rpgContent).toMatch(/import\s*\{[^}]*saveDiceColors[^}]*\}\s*from\s*['"]\.\.\/utils\/diceColorManager\.js['"]/);
   });
 
-  it('uses settled 3D VTT dice values when VTT responder is active and updates sheet banner on roll:updated', async () => {
+  it('rolls 3D dice locally on CharacterSheetsView (ignoring any VTT responder) and clears sheet dice on popup auto-close', async () => {
     const origFetch = global.fetch;
     const mockPostRoll = vi.fn().mockResolvedValue({
       ok: true,
@@ -285,12 +302,21 @@ describe('Skills Card Strike & Shoot Action Buttons', () => {
       return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
     });
 
-    const cleanupResponder = registerVtt3dRollResponder(async () => ({
-      total: 73,
-      tens: 7,
-      ones: 3,
+    const vttResponderSpy = vi.fn().mockResolvedValue({
+      total: 99,
+      tens: 9,
+      ones: 9,
       valid: true,
-    }));
+    });
+    const cleanupResponder = registerVtt3dRollResponder(vttResponderSpy);
+
+    const mockSheetDiceBox = {
+      roll: vi.fn().mockResolvedValue([
+        { value: 7, sides: 10, theme: 'custom-tens', groupId: 0 },
+        { value: 3, sides: 10, theme: 'custom-ones', groupId: 1 },
+      ]),
+      clear: vi.fn(),
+    };
 
     try {
       const wrapper = mount(CharacterSheetsView, {
@@ -298,24 +324,34 @@ describe('Skills Card Strike & Shoot Action Buttons', () => {
       });
       await flushPromises();
 
+      // Sheet contains its own 3D dice overlay container
+      expect(wrapper.find('#sheet-dice-box').exists()).toBe(true);
+
+      // Attach mock local 3D DiceBox instance to CharacterSheetsView
+      wrapper.vm._sheetDiceBoxInstance = mockSheetDiceBox;
+
       const pctBtn = wrapper.find('.btn-percentile-action');
       await pctBtn.trigger('click');
       await flushPromises();
 
-      // Sheet banner displays exact settled 3D roll (73, Tens: 70, Ones: 3)
+      // Local sheet DiceBox rolled the dice, and VTT responder was NEVER called
+      expect(mockSheetDiceBox.roll).toHaveBeenCalledTimes(1);
+      expect(vttResponderSpy).not.toHaveBeenCalled();
+
+      // Sheet banner displays exact settled local 3D roll (73, Tens: 70, Ones: 3)
       const banner = wrapper.find('.combat-action-banner');
       expect(banner.exists()).toBe(true);
       expect(banner.text()).toContain('d100 = 73 [Tens: 70, Ones: 3]');
 
-      // POST /api/rolls payload has exact settled 3D roll
+      // POST /api/rolls payload has exact settled local 3D roll
       const pctCall = JSON.parse(mockPostRoll.mock.calls[0][1].body);
       expect(pctCall.total).toBe(73);
       expect(pctCall.breakdown).toBe('d100=73 [Tens: 70, Ones: 3]');
       expect(pctCall.rollSummary.tens).toBe(7);
       expect(pctCall.rollSummary.ones).toBe(3);
-      expect(pctCall.rollSummary.rolledOnVtt3d).toBe(true);
+      expect(pctCall.rollSummary.rolledOnSheet3d).toBe(true);
 
-      // Verify handleRollUpdated also updates the sheet banner when VTT settles asynchronously
+      // Verify handleRollUpdated still updates the sheet banner when a matching update arrives
       wrapper.vm.handleRollUpdated({
         mode: 'rpg',
         roll: {
@@ -330,20 +366,21 @@ describe('Skills Card Strike & Shoot Action Buttons', () => {
             tens: 9,
             ones: 1,
             source: 'sheet',
-            rolledOnVtt3d: true,
+            rolledOnSheet3d: true,
           },
         },
       });
       await flushPromises();
       expect(wrapper.find('.combat-action-banner').text()).toContain('d100 = 91 [Tens: 90, Ones: 1]');
 
-      // Verify auto-close timer dismisses the floating pop-up HUD after 8 seconds
+      // Verify auto-close timer dismisses the floating pop-up HUD AND clears local 3D sheet dice after 8 seconds
       vi.useFakeTimers();
       wrapper.vm.scheduleSheetRollPopupClose(8000);
       expect(wrapper.find('.sheet-roll-popup-hud').exists()).toBe(true);
       vi.advanceTimersByTime(8000);
       await flushPromises();
       expect(wrapper.find('.sheet-roll-popup-hud').exists()).toBe(false);
+      expect(mockSheetDiceBox.clear).toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
       cleanupResponder();

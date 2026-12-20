@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   MAX_FOG_STAMPS,
+  DEFAULT_PLAYER_FOG_COLOR,
+  DEFAULT_GM_FOG_COLOR,
   clampEraserCells,
   createFogStamp,
   normalizeFogData,
@@ -10,6 +12,7 @@ import {
   appendFogStamps,
   traceFogStamp,
   drawFogLayer,
+  resolveVttBackdropColor,
 } from '../src/utils/fogOfWar.js';
 
 describe('fogOfWar helpers', () => {
@@ -55,29 +58,57 @@ describe('fogOfWar helpers', () => {
     expect(ctx.rect).toHaveBeenCalledWith(30, 40, 40, 40);
   });
 
-  it('draws opaque fog for players and translucent fog for the GM', () => {
-    const makeScratch = () => {
+  it('draws opaque fog matching the VTT backdrop across the full viewport for players and translucent map-bounded fog for the GM', () => {
+    const makeScratch = (w = 800, h = 600) => {
       const sctx = {
         setTransform: vi.fn(), clearRect: vi.fn(), fillRect: vi.fn(),
         beginPath: vi.fn(), fill: vi.fn(), rect: vi.fn(), arc: vi.fn(), moveTo: vi.fn(),
         globalCompositeOperation: 'source-over',
+        fillStyle: '',
       };
-      return { width: 100, height: 100, getContext: () => sctx, sctx };
+      return { width: w, height: h, getContext: () => sctx, sctx };
     };
     const makeCtx = () => ({ save: vi.fn(), restore: vi.fn(), setTransform: vi.fn(), drawImage: vi.fn(), globalAlpha: 1 });
 
-    const scratch = makeScratch();
+    // Player: fills entire viewport (800x600) with outer VTT backdrop color so map edges are indistinguishable
+    const scratch = makeScratch(800, 600);
     const ctx = makeCtx();
     let alphaAtDraw = null;
+    let fillStyleAtFillRect = null;
+    scratch.sctx.fillRect = vi.fn(() => { fillStyleAtFillRect = scratch.sctx.fillStyle; });
     ctx.drawImage = vi.fn(() => { alphaAtDraw = ctx.globalAlpha; });
-    drawFogLayer({ ctx, scratch, transform: [1, 0, 0, 1, 0, 0], mapW: 100, mapH: 100, stamps: [[0, 10, 10, 20]], isGm: false });
-    expect(scratch.sctx.fillRect).toHaveBeenCalledWith(0, 0, 100, 100);
+    drawFogLayer({
+      ctx,
+      scratch,
+      transform: [1, 0, 0, 1, 50, 50],
+      mapW: 100,
+      mapH: 100,
+      stamps: [[0, 10, 10, 20]],
+      isGm: false,
+      fogColor: 'rgb(13, 15, 18)',
+    });
+    expect(scratch.sctx.fillRect).toHaveBeenCalledWith(0, 0, 800, 600);
+    expect(fillStyleAtFillRect).toBe('rgb(13, 15, 18)');
     expect(scratch.sctx.fill).toHaveBeenCalled();
     expect(alphaAtDraw).toBe(1);
 
+    // Default player fog color matches --bg-primary (#0d0f12)
+    const scratchDefault = makeScratch(400, 300);
+    let defaultFillStyle = null;
+    scratchDefault.sctx.fillRect = vi.fn(() => { defaultFillStyle = scratchDefault.sctx.fillStyle; });
+    drawFogLayer({ ctx: makeCtx(), scratch: scratchDefault, transform: [1, 0, 0, 1, 0, 0], mapW: 100, mapH: 100, stamps: [], isGm: false });
+    expect(defaultFillStyle).toBe(DEFAULT_PLAYER_FOG_COLOR);
+    expect(resolveVttBackdropColor(null)).toBe(DEFAULT_PLAYER_FOG_COLOR);
+
+    // GM: translucent fog bounded strictly to (0, 0, mapW, mapH)
+    const scratchGm = makeScratch(800, 600);
+    let gmFillStyle = null;
+    scratchGm.sctx.fillRect = vi.fn(() => { gmFillStyle = scratchGm.sctx.fillStyle; });
     const ctx2 = makeCtx();
     ctx2.drawImage = vi.fn(() => { alphaAtDraw = ctx2.globalAlpha; });
-    drawFogLayer({ ctx: ctx2, scratch: makeScratch(), transform: [1, 0, 0, 1, 0, 0], mapW: 100, mapH: 100, stamps: [], isGm: true });
+    drawFogLayer({ ctx: ctx2, scratch: scratchGm, transform: [1, 0, 0, 1, 50, 50], mapW: 100, mapH: 100, stamps: [], isGm: true });
+    expect(scratchGm.sctx.fillRect).toHaveBeenCalledWith(0, 0, 100, 100);
+    expect(gmFillStyle).toBe(DEFAULT_GM_FOG_COLOR);
     expect(alphaAtDraw).toBe(0.5);
   });
 });
@@ -86,9 +117,10 @@ describe('RPG VTT fog wiring', () => {
   const canvasSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/VttCanvas.vue'), 'utf-8');
   const viewSrc = fs.readFileSync(path.resolve(__dirname, '../src/views/RpgVttView.vue'), 'utf-8');
 
-  it('canvas draws fog above tokens, only erases for the GM, and emits fog-changed', () => {
+  it('canvas draws fog above tokens, matches player fog to outer VTT backdrop, only erases for the GM, and emits fog-changed', () => {
     expect(canvasSrc).toContain("'fog-changed'");
     expect(canvasSrc).toMatch(/drawFogLayer\(/);
+    expect(canvasSrc).toContain('resolveVttBackdropColor(containerRef.value)');
     expect(canvasSrc.indexOf('drawTokens(ctx);')).toBeLessThan(canvasSrc.indexOf('drawFogOverlay(ctx'));
     expect(canvasSrc).toMatch(/activeTool === 'fog_erase'\s*&&\s*props\.isGm/);
   });
@@ -114,9 +146,10 @@ describe('World VTT hex crawl fog wiring', () => {
   const worldCanvasSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/WorldVttCanvas.vue'), 'utf-8');
   const worldViewSrc = fs.readFileSync(path.resolve(__dirname, '../src/views/WorldVttView.vue'), 'utf-8');
 
-  it('WorldVttCanvas draws fog above markers, only erases for GM, and emits fog-changed', () => {
+  it('WorldVttCanvas draws fog above markers, matches player fog to outer VTT backdrop, only erases for GM, and emits fog-changed', () => {
     expect(worldCanvasSrc).toContain("'fog-changed'");
     expect(worldCanvasSrc).toMatch(/drawFogLayer\(/);
+    expect(worldCanvasSrc).toContain('resolveVttBackdropColor(containerRef.value)');
     expect(worldCanvasSrc.indexOf('drawMarkers(ctx);')).toBeLessThan(worldCanvasSrc.indexOf('drawFogOverlay(ctx'));
     expect(worldCanvasSrc).toMatch(/activeTool === 'fog_erase'\s*&&\s*props\.isGm/);
     expect(worldCanvasSrc).toContain('cursor-fog');

@@ -1,12 +1,35 @@
 <template>
-  <div class="sheets-layout" :style="characterSheetCustomStyles">
+  <div
+    class="sheets-layout"
+    :style="characterSheetCustomStyles"
+    @mouseover="onTooltipMouseOver"
+    @mouseout="onTooltipMouseOut"
+    @mousedown="hideButtonTooltip"
+    @click="hideButtonTooltip"
+  >
+    <!-- Delayed Button Hover Tooltip -->
+    <transition name="tooltip-fade">
+      <div
+        v-if="activeTooltip.visible"
+        class="sheet-hover-tooltip"
+        :class="`placement-${activeTooltip.placement}`"
+        role="tooltip"
+        :style="{ left: activeTooltip.x + 'px', top: activeTooltip.y + 'px' }"
+      >
+        {{ activeTooltip.text }}
+      </div>
+    </transition>
+
+    <!-- 3D Dice Box Overlay (for sheet-triggered rolls) -->
+    <div id="sheet-dice-box" class="sheet-dice-box" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 200;"></div>
+
     <!-- Edge Toggle Button (when sidebar is hidden to the left) -->
     <button
       v-if="isSidebarCollapsedLeft"
       type="button"
       class="btn-sidebar-edge-toggle"
       @click="toggleSidebarLeft"
-      title="Show Character Navigation (Slide to Right)"
+      data-tooltip="Show roster"
       aria-label="Show Character Navigation"
     >
       ▶ <span class="edge-toggle-text">Characters</span>
@@ -24,13 +47,13 @@
       <div class="sidebar-header">
         <h3>Characters</h3>
         <div class="sidebar-header-actions">
-          <button v-show="!isSidebarRolledUp" class="btn-primary btn-new-character" @click="openCreateModal">+ New</button>
+          <button v-show="!isSidebarRolledUp" class="btn-primary btn-new-character" data-tooltip="New character" @click="openCreateModal">+ New</button>
           <div class="sidebar-toggle-group">
             <button
               type="button"
               class="btn-sidebar-ctrl btn-sidebar-rollup"
               @click="toggleSidebarRollup"
-              :title="isSidebarRolledUp ? 'Expand Characters Navigation (Roll Down)' : 'Roll Up Characters Navigation'"
+              :data-tooltip="isSidebarRolledUp ? 'Expand roster' : 'Roll up roster'"
               :aria-label="isSidebarRolledUp ? 'Expand Characters Navigation' : 'Roll Up Characters Navigation'"
             >
               {{ isSidebarRolledUp ? '▼' : '▲' }}
@@ -39,7 +62,7 @@
               type="button"
               class="btn-sidebar-ctrl btn-sidebar-collapse-left"
               @click="toggleSidebarLeft"
-              title="Hide Character Navigation (Slide to Left)"
+              data-tooltip="Hide roster"
               aria-label="Hide Character Navigation to Left"
             >
               ◀
@@ -90,26 +113,26 @@
                 type="button"
                 class="btn-char-visibility"
                 :class="{ 'is-hidden': char.hidden }"
-                :title="char.hidden ? 'Hidden from players (click to reveal)' : 'Visible to players (click to hide GMPC sheet)'"
+                :data-tooltip="char.hidden ? 'Reveal to players' : 'Hide GMPC'"
                 @click.stop="toggleCharacterHidden(char)"
               >{{ char.hidden ? '🙈' : '👁️' }}</button>
               <div v-if="canReorder(char)" class="reorder-actions">
                 <button
                   type="button"
                   class="btn-reorder btn-move-up"
-                  title="Move Up"
+                  data-tooltip="Move up"
                   :disabled="index === 0"
                   @click.stop="moveCharacter(index, -1)"
                 >▲</button>
                 <button
                   type="button"
                   class="btn-reorder btn-move-down"
-                  title="Move Down"
+                  data-tooltip="Move down"
                   :disabled="index === characters.length - 1"
                   @click.stop="moveCharacter(index, 1)"
                 >▼</button>
               </div>
-              <button class="btn-delete-small" title="Delete Character" @click.stop="deleteCharacter(char.id)">✕</button>
+              <button class="btn-delete-small" data-tooltip="Delete character" @click.stop="deleteCharacter(char.id)">✕</button>
             </div>
           </li>
         </ul>
@@ -121,7 +144,7 @@
       <!-- Error Feedback Banner (Bug 29) -->
       <div v-if="errorMessage" class="error-banner">
         <span>⚠️ {{ errorMessage }}</span>
-        <button type="button" class="btn-dismiss-error" @click="errorMessage = ''">✕</button>
+        <button type="button" class="btn-dismiss-error" data-tooltip="Dismiss" @click="errorMessage = ''">✕</button>
       </div>
 
       <div v-if="!selectedChar" class="no-selection">
@@ -169,7 +192,7 @@
                   <span v-if="lastCombatActionResult.skillName" class="cast-banner-tradition">({{ lastCombatActionResult.skillName }})</span>
                   <span v-else-if="lastCombatActionResult.actionType === 'd10'" class="cast-banner-tradition">({{ lastCombatActionResult.count }}d10)</span>
                 </div>
-                <button type="button" class="btn-close-banner" title="Dismiss" @click.stop="dismissSheetRollPopup">✕</button>
+                <button type="button" class="btn-close-banner" data-tooltip="Dismiss" @click.stop="dismissSheetRollPopup">✕</button>
               </div>
 
               <div class="roll-popup-body">
@@ -216,7 +239,7 @@
                   <span class="cast-tradition-tag">{{ lastCastResult.tradition }} • Tier {{ lastCastResult.castTier }}</span>
                   <span class="cast-cost-tag">-{{ lastCastResult.cost }} {{ lastCastResult.fuel.toUpperCase() }}</span>
                 </div>
-                <button type="button" class="btn-close-banner btn-dismiss-cast" title="Dismiss" @click.stop="dismissSheetRollPopup">✕</button>
+                <button type="button" class="btn-close-banner btn-dismiss-cast" data-tooltip="Dismiss" @click.stop="dismissSheetRollPopup">✕</button>
               </div>
 
               <div class="roll-popup-body cast-banner-rolls">
@@ -247,7 +270,7 @@
         <!-- Header Info -->
         <header class="sheet-header">
           <div class="header-main">
-            <div class="portrait-box" @click="openImageBrowser('char')" title="Click to select character portrait">
+            <div class="portrait-box" @click="openImageBrowser('char')" data-tooltip="Change portrait">
               <img v-if="selectedChar.avatar_url" :src="selectedChar.avatar_url" class="portrait-img" alt="Character Portrait" />
               <div v-else class="portrait-placeholder">Click to select<br/>Token Image</div>
             </div>
@@ -264,7 +287,7 @@
                 <button
                   class="btn-action-download"
                   @click="downloadAsciiSheet"
-                  title="Download ASCII Character Record (.txt)"
+                  data-tooltip="Export as .txt"
                 >
                   Download Sheet (.txt)
                 </button>
@@ -336,7 +359,7 @@
                     type="button"
                     class="btn-color-scheme btn-char-color-scheme btn-sheet-visibility"
                     :class="{ 'is-hidden': selectedChar.hidden }"
-                    :title="selectedChar.hidden ? 'Hidden from players (click to reveal)' : 'Visible to players (click to hide GMPC sheet)'"
+                    :data-tooltip="selectedChar.hidden ? 'Reveal to players' : 'Hide GMPC'"
                     @click="toggleCharacterHidden(selectedChar)"
                   >
                     {{ selectedChar.hidden ? 'Hidden' : 'Visible' }}
@@ -347,7 +370,7 @@
                     type="button"
                     class="btn-color-scheme btn-char-color-scheme"
                     @click="openCharColorPicker"
-                    title="Click to customize character sheet color scheme"
+                    data-tooltip="Sheet accent color"
                   >
                     Color Scheme
                   </button>
@@ -366,7 +389,7 @@
                     type="button"
                     class="btn-color-scheme btn-char-color-scheme"
                     @click="openBgPicker"
-                    title="Click to choose character sheet background"
+                    data-tooltip="Sheet background"
                   >
                     Background
                   </button>
@@ -441,8 +464,8 @@
                     />
                   </div>
                   <div class="shift-controls">
-                    <button class="btn-shift" title="Shift point to STR" @click="shiftStat('str', 'sta', 1)">◄</button>
-                    <button class="btn-shift" title="Shift point to STA" @click="shiftStat('str', 'sta', -1)">►</button>
+                    <button class="btn-shift" data-tooltip="Shift to STR" @click="shiftStat('str', 'sta', 1)">◄</button>
+                    <button class="btn-shift" data-tooltip="Shift to STA" @click="shiftStat('str', 'sta', -1)">►</button>
                   </div>
                   <div class="sub-stat">
                     <label title="Stamina">STA</label>
@@ -474,8 +497,8 @@
                     />
                   </div>
                   <div class="shift-controls">
-                    <button class="btn-shift" title="Shift point to DEX" @click="shiftStat('dex', 'rs', 1)">◄</button>
-                    <button class="btn-shift" title="Shift point to RS" @click="shiftStat('dex', 'rs', -1)">►</button>
+                    <button class="btn-shift" data-tooltip="Shift to DEX" @click="shiftStat('dex', 'rs', 1)">◄</button>
+                    <button class="btn-shift" data-tooltip="Shift to RS" @click="shiftStat('dex', 'rs', -1)">►</button>
                   </div>
                   <div class="sub-stat">
                     <label title="Reflex Speed">RS</label>
@@ -507,8 +530,8 @@
                     />
                   </div>
                   <div class="shift-controls">
-                    <button class="btn-shift" title="Shift point to INT" @click="shiftStat('int', 'log', 1)">◄</button>
-                    <button class="btn-shift" title="Shift point to HIST/REL" @click="shiftStat('int', 'log', -1)">►</button>
+                    <button class="btn-shift" data-tooltip="Shift to INT" @click="shiftStat('int', 'log', 1)">◄</button>
+                    <button class="btn-shift" data-tooltip="Shift to HIST/REL" @click="shiftStat('int', 'log', -1)">►</button>
                   </div>
                   <div class="sub-stat">
                     <label title="History & Religion">HIST/REL</label>
@@ -540,8 +563,8 @@
                     />
                   </div>
                   <div class="shift-controls">
-                    <button class="btn-shift" title="Shift point to WIL" @click="shiftStat('per', 'ldr', 1)">◄</button>
-                    <button class="btn-shift" title="Shift point to PRE" @click="shiftStat('per', 'ldr', -1)">►</button>
+                    <button class="btn-shift" data-tooltip="Shift to WIL" @click="shiftStat('per', 'ldr', 1)">◄</button>
+                    <button class="btn-shift" data-tooltip="Shift to PRE" @click="shiftStat('per', 'ldr', -1)">►</button>
                   </div>
                   <div class="sub-stat">
                     <label title="Presence">PRE</label>
@@ -560,13 +583,13 @@
           </section>
 
           <!-- Right Column: Compact Trackers (STA, ESS, XP) -->
-          <section class="card trackers-section">
+          <section class="card trackers-section" :class="{ 'has-open-popup': Boolean(activePoolPopup) }">
             <!-- Stamina Tracker -->
             <div class="tracker-item stamina-section">
               <div class="stamina-header">
                 <span class="tracker-label">STAMINA (STA)</span>
                 <div class="stamina-header-right">
-                  <button class="btn-action-reset" @click="resetCharacterStats" title="Full Rest: Restore STA and ESS to maximum">
+                  <button class="btn-action-reset" @click="resetCharacterStats" data-tooltip="Restore STA & ESS">
                     Rest
                   </button>
                   <div class="stamina-values">
@@ -593,22 +616,74 @@
               </div>
               <div class="stamina-controls">
                 <div class="stepper-group">
-                  <button class="btn-sta btn-sub" @click="adjustStamina(-5)">-5</button>
-                  <button class="btn-sta btn-sub" @click="adjustStamina(-1)">-1</button>
-                  <button class="btn-sta btn-add" @click="adjustStamina(+1)">+1</button>
-                  <button class="btn-sta btn-add" @click="adjustStamina(+5)">+5</button>
+                  <button class="btn-sta btn-sub" data-tooltip="-5 STA" @click="adjustStamina(-5)">-5</button>
+                  <button class="btn-sta btn-sub" data-tooltip="-1 STA" @click="adjustStamina(-1)">-1</button>
+                  <button class="btn-sta btn-add" data-tooltip="+1 STA" @click="adjustStamina(+1)">+1</button>
+                  <button class="btn-sta btn-add" data-tooltip="+5 STA" @click="adjustStamina(+5)">+5</button>
                 </div>
-                <div class="freeform-delta-group">
-                  <input
-                    type="number"
-                    v-model.number="staminaDelta"
-                    placeholder="Amt"
-                    min="1"
-                    class="input-delta"
-                    @keydown.enter.prevent="applyStaminaDamage"
-                  />
-                  <button class="btn-delta btn-sub" @click="applyStaminaDamage" title="Subtract damage from Stamina">- Dmg</button>
-                  <button class="btn-delta btn-add" @click="applyStaminaHeal" title="Add healing to Stamina">+ Heal</button>
+                <div ref="staPopupWrap" class="pool-popup-wrap">
+                  <button
+                    type="button"
+                    class="btn-pool-popup-trigger btn-sta-popup-trigger"
+                    :class="{ active: activePoolPopup === 'sta' }"
+                    :aria-expanded="activePoolPopup === 'sta'"
+                    data-tooltip="Custom STA change"
+                    @click.stop="togglePoolPopup('sta')"
+                  >
+                    Dmg / Heal
+                  </button>
+                  <div
+                    v-if="activePoolPopup === 'sta'"
+                    class="pool-delta-popover sta-delta-popover"
+                    role="dialog"
+                    aria-label="Adjust Stamina"
+                    @click.stop
+                  >
+                    <div class="pool-popover-header">
+                      <span class="pool-popover-title">Adjust STA</span>
+                      <button
+                        type="button"
+                        class="btn-pool-popover-close"
+                        data-tooltip="Close"
+                        aria-label="Close Stamina popup"
+                        @click="closePoolPopup"
+                      >✕</button>
+                    </div>
+                    <div class="pool-popover-body">
+                      <div class="delta-stepper-field">
+                        <input
+                          ref="staDeltaInput"
+                          type="number"
+                          v-model.number="staminaDelta"
+                          placeholder="Amt"
+                          min="1"
+                          class="input-delta input-pool-popup"
+                          aria-label="Stamina adjustment amount"
+                          @keydown.enter.prevent="applyStaminaDamage"
+                        />
+                        <div class="delta-spin-arrows">
+                          <button
+                            type="button"
+                            class="btn-delta-arrow btn-delta-up"
+                            data-tooltip="Increase"
+                            aria-label="Increase stamina amount"
+                            @click="stepPoolDelta('sta', 1)"
+                          >▲</button>
+                          <button
+                            type="button"
+                            class="btn-delta-arrow btn-delta-down"
+                            data-tooltip="Decrease"
+                            aria-label="Decrease stamina amount"
+                            @click="stepPoolDelta('sta', -1)"
+                          >▼</button>
+                        </div>
+                      </div>
+                      <div class="pool-popover-actions">
+                        <button type="button" class="btn-delta btn-sub" @click="applyStaminaDamage" data-tooltip="Apply damage">- Dmg</button>
+                        <button type="button" class="btn-delta btn-add" @click="applyStaminaHeal" data-tooltip="Apply healing">+ Heal</button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -632,7 +707,7 @@
                       <option value="per">WIL</option>
                     </select>
                   </div>
-                  <button class="btn-action-reload" @click="reloadEss" title="Recharge: Restore ESS to maximum">
+                  <button class="btn-action-reload" @click="reloadEss" data-tooltip="Restore ESS">
                     Recharge
                   </button>
                   <div class="ess-values">
@@ -659,22 +734,74 @@
               </div>
               <div class="ess-controls">
                 <div class="stepper-group">
-                  <button class="btn-ess btn-sub" @click="adjustEss(-5)" title="Channel High-Tier Spell (-5 ESS)">-5</button>
-                  <button class="btn-ess btn-sub" @click="adjustEss(-1)" title="Channel Essence (-1 ESS)">-1</button>
-                  <button class="btn-ess btn-add" @click="adjustEss(+1)" title="Recover 1 ESS (+1 ESS)">+1</button>
-                  <button class="btn-ess btn-add" @click="adjustEss(+5)" title="Recover 5 ESS (+5 ESS)">+5</button>
+                  <button class="btn-ess btn-sub" @click="adjustEss(-5)" data-tooltip="-5 ESS">-5</button>
+                  <button class="btn-ess btn-sub" @click="adjustEss(-1)" data-tooltip="-1 ESS">-1</button>
+                  <button class="btn-ess btn-add" @click="adjustEss(+1)" data-tooltip="+1 ESS">+1</button>
+                  <button class="btn-ess btn-add" @click="adjustEss(+5)" data-tooltip="+5 ESS">+5</button>
                 </div>
-                <div class="freeform-delta-group">
-                  <input
-                    type="number"
-                    v-model.number="essDelta"
-                    placeholder="Amt"
-                    min="1"
-                    class="input-delta"
-                    @keydown.enter.prevent="applyEssBurn"
-                  />
-                  <button class="btn-delta btn-sub" @click="applyEssBurn" title="Burn / Spend ESS">- Spend</button>
-                  <button class="btn-delta btn-add" @click="applyEssRecharge" title="Recharge / Add ESS">+ Charge</button>
+                <div ref="essPopupWrap" class="pool-popup-wrap">
+                  <button
+                    type="button"
+                    class="btn-pool-popup-trigger btn-ess-popup-trigger"
+                    :class="{ active: activePoolPopup === 'ess' }"
+                    :aria-expanded="activePoolPopup === 'ess'"
+                    data-tooltip="Custom ESS change"
+                    @click.stop="togglePoolPopup('ess')"
+                  >
+                    Spend / Charge
+                  </button>
+                  <div
+                    v-if="activePoolPopup === 'ess'"
+                    class="pool-delta-popover ess-delta-popover"
+                    role="dialog"
+                    aria-label="Adjust Essence / Mana"
+                    @click.stop
+                  >
+                    <div class="pool-popover-header">
+                      <span class="pool-popover-title">Adjust ESS / MANA</span>
+                      <button
+                        type="button"
+                        class="btn-pool-popover-close"
+                        data-tooltip="Close"
+                        aria-label="Close Essence popup"
+                        @click="closePoolPopup"
+                      >✕</button>
+                    </div>
+                    <div class="pool-popover-body">
+                      <div class="delta-stepper-field">
+                        <input
+                          ref="essDeltaInput"
+                          type="number"
+                          v-model.number="essDelta"
+                          placeholder="Amt"
+                          min="1"
+                          class="input-delta input-pool-popup"
+                          aria-label="Essence adjustment amount"
+                          @keydown.enter.prevent="applyEssBurn"
+                        />
+                        <div class="delta-spin-arrows">
+                          <button
+                            type="button"
+                            class="btn-delta-arrow btn-delta-up"
+                            data-tooltip="Increase"
+                            aria-label="Increase essence amount"
+                            @click="stepPoolDelta('ess', 1)"
+                          >▲</button>
+                          <button
+                            type="button"
+                            class="btn-delta-arrow btn-delta-down"
+                            data-tooltip="Decrease"
+                            aria-label="Decrease essence amount"
+                            @click="stepPoolDelta('ess', -1)"
+                          >▼</button>
+                        </div>
+                      </div>
+                      <div class="pool-popover-actions">
+                        <button type="button" class="btn-delta btn-sub" @click="applyEssBurn" data-tooltip="Spend ESS">- Spend</button>
+                        <button type="button" class="btn-delta btn-add" @click="applyEssRecharge" data-tooltip="Add ESS">+ Charge</button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -693,11 +820,11 @@
                       v-model.number="xpDelta"
                       placeholder="Amt"
                       min="1"
-                      class="input-delta"
+                      class="input-delta input-xp-delta"
                       @keydown.enter.prevent="applyXpAward"
                     />
-                    <button class="btn-delta btn-sub" @click="applyXpSpend" title="Spend XP">- Spend</button>
-                    <button class="btn-delta btn-add" @click="applyXpAward" title="Award XP">+ Award</button>
+                    <button class="btn-delta btn-sub" @click="applyXpSpend" data-tooltip="Spend XP">- Spend</button>
+                    <button class="btn-delta btn-add" @click="applyXpAward" data-tooltip="Award XP">+ Award</button>
                   </div>
                 </div>
               </div>
@@ -728,7 +855,7 @@
           <section class="card list-card skills-card">
             <div class="list-header">
               <h4>Skills & Experience</h4>
-              <button class="btn-secondary btn-add-skill" @click="openAddSkillModal">+ Skill</button>
+              <button class="btn-secondary btn-add-skill" data-tooltip="Add skill" @click="openAddSkillModal">+ Skill</button>
             </div>
 
             <!-- Strike, Shoot, % Die & d10(s) Combat Action Row (Like Grimoire Cast button) -->
@@ -736,7 +863,7 @@
               <button
                 type="button"
                 class="btn-xp-upgrade btn-combat-action btn-strike-action"
-                title="Roll Melee Strike attack (% check)"
+                data-tooltip="Roll melee attack"
                 @click="performStrikeRoll"
               >
                 Strike <span class="combat-action-pct">({{ strikeTotalPct }}%)</span>
@@ -744,7 +871,7 @@
               <button
                 type="button"
                 class="btn-xp-upgrade btn-combat-action btn-shoot-action"
-                title="Roll Ranged Shoot attack (% check)"
+                data-tooltip="Roll ranged attack"
                 @click="performShootRoll"
               >
                 Shoot <span class="combat-action-pct">({{ shootTotalPct }}%)</span>
@@ -752,7 +879,7 @@
               <button
                 type="button"
                 class="btn-xp-upgrade btn-combat-action btn-percentile-action"
-                title="Roll percentile dice (d%) on RPG VTT"
+                data-tooltip="Roll d100"
                 @click="performPercentileRoll"
               >
                 % Die
@@ -761,7 +888,7 @@
                 <button
                   type="button"
                   class="btn-xp-upgrade btn-combat-action btn-d10-main"
-                  title="Roll d10 dice on RPG VTT"
+                  data-tooltip="Roll d10 dice"
                   @click="performD10Roll"
                 >
                   d10s ({{ sheetD10Count }}d10)
@@ -769,14 +896,14 @@
                 <button
                   type="button"
                   class="btn-xp-upgrade btn-d10-step"
-                  title="Decrease dice"
+                  data-tooltip="Fewer d10s"
                   :disabled="sheetD10Count <= 1"
                   @click.stop="adjustSheetD10Count(-1)"
                 >−</button>
                 <button
                   type="button"
                   class="btn-xp-upgrade btn-d10-step"
-                  title="Increase dice"
+                  data-tooltip="More d10s"
                   :disabled="sheetD10Count >= 20"
                   @click.stop="adjustSheetD10Count(1)"
                 >+</button>
@@ -824,7 +951,7 @@
                   <button
                     v-if="skill.level < 6"
                     class="btn-xp-upgrade"
-                    :title="`Upgrade to Level ${skill.level + 1}`"
+                    :data-tooltip="`Upgrade to Lvl ${skill.level + 1}`"
                     @click="upgradeSkillLevel(index)"
                   >
                     +Lvl ({{ getXPCost(skill.name, skill.level + 1, skill.psa) }} XP)
@@ -839,19 +966,19 @@
                   <button
                     type="button"
                     class="btn-reorder btn-move-up"
-                    title="Move Skill Up"
+                    data-tooltip="Move up"
                     :disabled="index === 0"
                     @click.stop="moveSkill(index, -1)"
                   >▲</button>
                   <button
                     type="button"
                     class="btn-reorder btn-move-down"
-                    title="Move Skill Down"
+                    data-tooltip="Move down"
                     :disabled="index === (selectedChar.skills ? selectedChar.skills.length - 1 : 0)"
                     @click.stop="moveSkill(index, 1)"
                   >▼</button>
                 </div>
-                <button class="btn-remove" title="Remove Skill" @click="removeSkill(index)">✕</button>
+                <button class="btn-remove" data-tooltip="Remove skill" @click="removeSkill(index)">✕</button>
               </li>
             </ul>
           </section>
@@ -861,9 +988,9 @@
             <div class="list-header">
               <h4>Inventory</h4>
               <div class="list-header-actions">
-                <button class="btn-secondary btn-add-equipment" @click="showEquipmentModal = true">+ Equip</button>
-                <button class="btn-secondary btn-open-forge" @click="openForgeApplet">+ Forge</button>
-                <button class="btn-secondary btn-add-custom-item" @click="openCustomItemModal">+ Custom</button>
+                <button class="btn-secondary btn-add-equipment" data-tooltip="Browse equipment" @click="showEquipmentModal = true">+ Equip</button>
+                <button class="btn-secondary btn-open-forge" data-tooltip="Forge item" @click="openForgeApplet">+ Forge</button>
+                <button class="btn-secondary btn-add-custom-item" data-tooltip="Add custom item" @click="openCustomItemModal">+ Custom</button>
               </div>
             </div>
             <div class="inventory-search-wrap" style="margin-bottom: 12px;">
@@ -914,19 +1041,19 @@
                   <button
                     type="button"
                     class="btn-reorder btn-move-up"
-                    title="Move Item Up"
+                    data-tooltip="Move up"
                     :disabled="isInventoryMoveDisabled(item, -1)"
                     @click.stop="moveInventoryItem(item, -1)"
                   >▲</button>
                   <button
                     type="button"
                     class="btn-reorder btn-move-down"
-                    title="Move Item Down"
+                    data-tooltip="Move down"
                     :disabled="isInventoryMoveDisabled(item, 1)"
                     @click.stop="moveInventoryItem(item, 1)"
                   >▼</button>
                 </div>
-                <button class="btn-remove" title="Remove Item" @click="removeInventoryItem(item)">✕</button>
+                <button class="btn-remove" data-tooltip="Remove item" @click="removeInventoryItem(item)">✕</button>
               </li>
             </ul>
           </section>
@@ -940,7 +1067,7 @@
               <span class="grimoire-sub">Universal Magnitude Table • Cost = Cast Tier &times; 2 (ESS or STA)</span>
             </div>
             <div class="list-header-actions">
-              <button type="button" class="btn-secondary btn-add-spell" @click="addGrimoireEntry">+ Write Spell / Technique</button>
+              <button type="button" class="btn-secondary btn-add-spell" data-tooltip="New spell/technique" @click="addGrimoireEntry">+ Write Spell / Technique</button>
             </div>
           </div>
 
@@ -1006,7 +1133,7 @@
                 <button
                   type="button"
                   class="btn-xp-upgrade btn-cast-spell"
-                  title="Cast / Channel this power"
+                  data-tooltip="Cast & roll"
                   @click="castGrimoireSpell(spell, sIdx)"
                 >
                   Cast
@@ -1015,14 +1142,14 @@
                   <button
                     type="button"
                     class="btn-reorder btn-move-up"
-                    title="Move Spell Up"
+                    data-tooltip="Move up"
                     :disabled="sIdx === 0"
                     @click.stop="moveGrimoireEntry(sIdx, -1)"
                   >▲</button>
                   <button
                     type="button"
                     class="btn-reorder btn-move-down"
-                    title="Move Spell Down"
+                    data-tooltip="Move down"
                     :disabled="sIdx === (selectedChar.grimoire ? selectedChar.grimoire.length - 1 : 0)"
                     @click.stop="moveGrimoireEntry(sIdx, 1)"
                   >▼</button>
@@ -1030,7 +1157,7 @@
                 <button
                   type="button"
                   class="btn-remove btn-remove-spell"
-                  title="Delete Spell"
+                  data-tooltip="Delete spell"
                   @click="removeGrimoireEntry(sIdx)"
                 >✕</button>
               </div>
@@ -1067,7 +1194,7 @@
               class="btn-secondary btn-add-note-panel"
               :disabled="selectedChar.note_panels && selectedChar.note_panels.length >= 4"
               @click="addNotePanel"
-              :title="selectedChar.note_panels && selectedChar.note_panels.length >= 4 ? 'Maximum of 4 note panels reached' : 'Add Note Panel'"
+              :data-tooltip="selectedChar.note_panels && selectedChar.note_panels.length >= 4 ? 'Max 4 panels' : 'New note panel'"
             >
               + Add Note Panel
             </button>
@@ -1101,14 +1228,14 @@
                   <button
                     type="button"
                     class="btn-reorder btn-move-up"
-                    title="Move Panel Up"
+                    data-tooltip="Move up"
                     :disabled="index === 0"
                     @click.stop="moveNotePanel(index, -1)"
                   >▲</button>
                   <button
                     type="button"
                     class="btn-reorder btn-move-down"
-                    title="Move Panel Down"
+                    data-tooltip="Move down"
                     :disabled="index === selectedChar.note_panels.length - 1"
                     @click.stop="moveNotePanel(index, 1)"
                   >▼</button>
@@ -1116,7 +1243,7 @@
                 <button
                   type="button"
                   class="btn-delete-panel"
-                  title="Delete Note Panel"
+                  data-tooltip="Delete note"
                   @click="deleteNotePanel(index)"
                 >✕</button>
               </div>
@@ -1145,13 +1272,14 @@
           <div class="form-group">
             <label>Character Portrait / Avatar (Optional)</label>
             <div class="modal-avatar-row">
-              <div v-if="newCharForm.avatar_url" class="modal-avatar-preview" @click="openImageBrowser('create')" title="Click to change image">
+              <div v-if="newCharForm.avatar_url" class="modal-avatar-preview" @click="openImageBrowser('create')" data-tooltip="Change image">
                 <img :src="newCharForm.avatar_url" alt="Character Avatar Preview" />
-                <button type="button" class="btn-remove-avatar" title="Remove image" @click.stop="newCharForm.avatar_url = ''">✕</button>
+                <button type="button" class="btn-remove-avatar" data-tooltip="Remove image" @click.stop="newCharForm.avatar_url = ''">✕</button>
               </div>
               <button
                 type="button"
                 class="btn-browse-avatar"
+                data-tooltip="Pick portrait"
                 @click="openImageBrowser('create')"
               >
                 Browse Images...
@@ -1213,7 +1341,7 @@
             </div>
           </div>
           <div class="form-group">
-            <label>Primary System Area (PSA)</label>
+            <label>Primary Skill Area (PSA)</label>
             <select v-model="newCharForm.psa" class="char-create-select">
               <option value="Martial">Martial</option>
               <option value="Mystic">Mystic</option>
@@ -1235,8 +1363,8 @@
             </label>
           </div>
           <div class="modal-actions">
-            <button type="button" class="btn-modal-cancel" @click="showCreateModal = false">Cancel</button>
-            <button type="submit" class="btn-modal-create" :disabled="creating">Create Character</button>
+            <button type="button" class="btn-modal-cancel" data-tooltip="Cancel" @click="showCreateModal = false">Cancel</button>
+            <button type="submit" class="btn-modal-create" data-tooltip="Create character" :disabled="creating">Create Character</button>
           </div>
         </form>
       </div>
@@ -1247,7 +1375,7 @@
       <div class="modal-card equipment-modal">
         <div class="equipment-modal-header">
           <h3>Available Equipment Catalog</h3>
-          <button class="btn-close-modal" title="Close" @click="showEquipmentModal = false">✕</button>
+          <button class="btn-close-modal" data-tooltip="Close" @click="showEquipmentModal = false">✕</button>
         </div>
         <p class="equipment-modal-desc">
           Search weapons, defenses, and gear from the Wayworlds catalog. Click <strong>+ Add</strong> to add an item to your character's inventory.
@@ -1284,6 +1412,7 @@
               <button
                 class="btn-secondary eq-add-btn"
                 :class="{ 'btn-added': recentlyAddedMap[item.name] }"
+                data-tooltip="Add to inventory"
                 @click="addEquipment(item)"
               >
                 {{ recentlyAddedMap[item.name] ? '✓ Added' : '+ Add' }}
@@ -1298,7 +1427,7 @@
           </div>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" @click="showEquipmentModal = false">Done</button>
+          <button type="button" class="btn-secondary" data-tooltip="Close catalog" @click="showEquipmentModal = false">Done</button>
         </div>
       </div>
     </div>
@@ -1308,7 +1437,7 @@
       <div class="modal-card equipment-modal skill-modal">
         <div class="equipment-modal-header">
           <h3>Available Skills Catalog</h3>
-          <button class="btn-close-modal" title="Close" @click="showAddSkillModal = false">✕</button>
+          <button class="btn-close-modal" data-tooltip="Close" @click="showAddSkillModal = false">✕</button>
         </div>
         <p class="equipment-modal-desc">
           Browse official Wayworlds skills and magic/ki traditions. Click <strong>+ Add</strong> to train a skill at Level 1.
@@ -1339,6 +1468,7 @@
             v-if="skillSearchQuery"
             type="button"
             class="btn-clear-search"
+            data-tooltip="Clear search"
             @click="skillSearchQuery = ''"
           >✕</button>
         </div>
@@ -1363,6 +1493,7 @@
                 v-else
                 type="button"
                 class="btn-add-eq"
+                data-tooltip="Learn at Lvl 1"
                 @click="addSkillFromModal(sk.name)"
               >
                 + Add
@@ -1376,7 +1507,7 @@
         </div>
 
         <div class="modal-actions">
-          <button type="button" class="btn-secondary" @click="showAddSkillModal = false">Done</button>
+          <button type="button" class="btn-secondary" data-tooltip="Close catalog" @click="showAddSkillModal = false">Done</button>
         </div>
       </div>
     </div>
@@ -1386,7 +1517,7 @@
       <div class="modal-card equipment-modal forge-applet-modal">
         <div class="equipment-modal-header">
           <h3>⚒️ Custom Equipment &amp; Magic Item Forge</h3>
-          <button class="btn-close-modal" title="Close" @click="showForgeModal = false">✕</button>
+          <button class="btn-close-modal" data-tooltip="Close" @click="showForgeModal = false">✕</button>
         </div>
         <p class="equipment-modal-desc">
           Craft mundane, masterwork, or runeforged gear using clean <strong>Nd10</strong> damage and <strong>%</strong> modifiers (no flat + damage numbers).
@@ -1397,7 +1528,7 @@
 
         <div v-if="forgeError" class="error-banner forge-error-banner">
           <span>⚠️ {{ forgeError }}</span>
-          <button type="button" class="btn-dismiss-error" @click="forgeError = ''">✕</button>
+          <button type="button" class="btn-dismiss-error" data-tooltip="Dismiss" @click="forgeError = ''">✕</button>
         </div>
         <div v-if="lastForgeResult" class="grimoire-cast-banner forge-result-banner">
           <span>{{ lastForgeResult.message }}</span>
@@ -1512,8 +1643,8 @@
           </div>
 
           <div class="modal-actions">
-            <button type="button" class="btn-modal-cancel" @click="showForgeModal = false">Close</button>
-            <button type="submit" class="btn-modal-create btn-forge-submit">⚒️ Forge &amp; Add to Inventory</button>
+            <button type="button" class="btn-modal-cancel" data-tooltip="Close forge" @click="showForgeModal = false">Close</button>
+            <button type="submit" class="btn-modal-create btn-forge-submit" data-tooltip="Craft & equip">⚒️ Forge &amp; Add to Inventory</button>
           </div>
         </form>
       </div>
@@ -1524,7 +1655,7 @@
       <div class="modal-card equipment-modal custom-item-modal" style="max-width: 480px;">
         <div class="equipment-modal-header">
           <h3>+ Add Custom Item</h3>
-          <button class="btn-close-modal" title="Close" @click="showCustomItemModal = false">✕</button>
+          <button class="btn-close-modal" data-tooltip="Close" @click="showCustomItemModal = false">✕</button>
         </div>
         <p class="equipment-modal-desc">
           Add an item, tool, or equipment to your character's inventory with its traits and weight.
@@ -1587,8 +1718,8 @@
             </div>
           </div>
           <div class="modal-actions" style="margin-top: 16px;">
-            <button type="button" class="btn-modal-cancel" @click="showCustomItemModal = false">Cancel</button>
-            <button type="submit" class="btn-modal-create" :disabled="!customItemForm.name || !customItemForm.name.trim()">+ Add to Inventory</button>
+            <button type="button" class="btn-modal-cancel" data-tooltip="Cancel" @click="showCustomItemModal = false">Cancel</button>
+            <button type="submit" class="btn-modal-create" data-tooltip="Add item" :disabled="!customItemForm.name || !customItemForm.name.trim()">+ Add to Inventory</button>
           </div>
         </form>
       </div>
@@ -1599,7 +1730,7 @@
       <div class="modal-card bg-picker-modal">
         <div class="equipment-modal-header">
           <h3>Choose Sheet Background</h3>
-          <button type="button" class="btn-close-modal" @click="showBgModal = false" aria-label="Close">×</button>
+          <button type="button" class="btn-close-modal" data-tooltip="Close" @click="showBgModal = false" aria-label="Close">×</button>
         </div>
         <p class="equipment-modal-desc">Select a background image for this character sheet.</p>
         <div class="bg-picker-list">
@@ -1634,7 +1765,10 @@
 <script>
 import { socket } from '../services/socket.js';
 import { useAuthStore } from '../stores/auth.js';
-import { requestVtt3dRoll, savePendingSheetVttRoll } from '../utils/sheetDiceBridge.js';
+import { executeQueuedDiceRoll, abortCurrentRoll } from '../utils/safeDiceRoller.js';
+import { diceRollQueue } from '../utils/diceRollQueue.js';
+import { calculatePercentileRoll, calculateDamageRoll } from '../utils/diceUtils.js';
+import { getSavedDiceColors, syncDiceColorsWithUser } from '../utils/diceColorManager.js';
 import {
   RACES_DATA,
   getLineageBaselineStats,
@@ -1670,6 +1804,8 @@ import {
   generateThemeVariablesFromHex,
   DEFAULT_CUSTOM_COLOR,
 } from '../utils/themeManager.js';
+
+export const SHEET_TOOLTIP_DELAY_MS = 1250;
 
 export function parseCharacterNotePanels(notes) {
   if (Array.isArray(notes)) {
@@ -1876,6 +2012,7 @@ export default {
       staminaDelta: null,
       essDelta: null,
       xpDelta: null,
+      activePoolPopup: null,
       activeSheetTab: 'all',
       magicTraditions: MAGIC_TRADITIONS,
       magnitudeTable: UNIVERSAL_MAGNITUDE_TABLE,
@@ -1907,6 +2044,13 @@ export default {
         quantity: 1,
       },
       _charCustomHex: '#38bdf8',
+      activeTooltip: {
+        visible: false,
+        text: '',
+        x: 0,
+        y: 0,
+        placement: 'top',
+      },
     };
   },
   computed: {
@@ -2000,13 +2144,17 @@ export default {
           list = list.filter(item => item.category === this.activeEquipmentCategory);
         }
       }
-      if (!this.equipmentSearchQuery) return list;
-      const q = this.equipmentSearchQuery.toLowerCase().trim();
-      return list.filter(item => 
-        (item.name && item.name.toLowerCase().includes(q)) || 
-        (item.category && item.category.toLowerCase().includes(q)) || 
-        (item.capabilities && item.capabilities.toLowerCase().includes(q)) ||
-        (item.properties && item.properties.toLowerCase().includes(q))
+      if (this.equipmentSearchQuery) {
+        const q = this.equipmentSearchQuery.toLowerCase().trim();
+        list = list.filter(item =>
+          (item.name && item.name.toLowerCase().includes(q)) ||
+          (item.category && item.category.toLowerCase().includes(q)) ||
+          (item.capabilities && item.capabilities.toLowerCase().includes(q)) ||
+          (item.properties && item.properties.toLowerCase().includes(q))
+        );
+      }
+      return list.slice().sort((a, b) =>
+        String(a?.name || '').localeCompare(String(b?.name || ''), undefined, { sensitivity: 'base' })
       );
     },
     filteredInventory() {
@@ -2161,6 +2309,7 @@ export default {
     },
   },
   mounted() {
+    this._isUnmounted = false;
     if (typeof localStorage !== 'undefined') {
       try {
         this.isSidebarCollapsedLeft = localStorage.getItem('wayworlds_char_sidebar_left') === 'true';
@@ -2175,8 +2324,23 @@ export default {
     this.fetchCharacters();
     this.fetchEquipment();
     this.setupSocketListeners();
+    syncDiceColorsWithUser(this.authStore?.user);
+    this.initSheetDiceBox();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', this.onSheetKeyDown);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('click', this.onDocClickForPopups);
+    }
   },
   beforeUnmount() {
+    this._isUnmounted = true;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('keydown', this.onSheetKeyDown);
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('click', this.onDocClickForPopups);
+    }
     if (this._scrollSaveTimer) {
       clearTimeout(this._scrollSaveTimer);
       this._scrollSaveTimer = null;
@@ -2185,10 +2349,69 @@ export default {
       clearTimeout(this.sheetRollPopupTimer);
       this.sheetRollPopupTimer = null;
     }
+    this.hideButtonTooltip();
+    this.destroySheetDiceBox();
     this.saveScrollPositions();
     this.removeSocketListeners();
   },
   methods: {
+    onTooltipMouseOver(event) {
+      const target = event?.target?.closest ? event.target.closest('[data-tooltip]') : null;
+      if (!target) {
+        if (this._tooltipTarget) {
+          this.hideButtonTooltip();
+        }
+        return;
+      }
+      if (target === this._tooltipTarget) return;
+
+      this.hideButtonTooltip();
+      const text = (target.getAttribute('data-tooltip') || '').trim();
+      if (!text) return;
+
+      this._tooltipTarget = target;
+      this._tooltipTimer = setTimeout(() => {
+        this._tooltipTimer = null;
+        this.showButtonTooltip(target, text);
+      }, SHEET_TOOLTIP_DELAY_MS);
+    },
+    onTooltipMouseOut(event) {
+      if (!this._tooltipTarget) return;
+      const related = event?.relatedTarget;
+      if (related && this._tooltipTarget.contains && this._tooltipTarget.contains(related)) {
+        return;
+      }
+      this.hideButtonTooltip();
+    },
+    showButtonTooltip(target, text) {
+      if (this._isUnmounted || !target || target.isConnected === false || this._tooltipTarget !== target) {
+        return;
+      }
+      const rect = typeof target.getBoundingClientRect === 'function'
+        ? target.getBoundingClientRect()
+        : { left: 0, width: 0, top: 60, bottom: 80 };
+      const viewportW = typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : 1280;
+      const centerX = rect.left + rect.width / 2;
+      const clampedX = Math.max(72, Math.min(viewportW - 72, centerX));
+      const placeBelow = rect.top < 42;
+      this.activeTooltip = {
+        visible: true,
+        text,
+        x: clampedX,
+        y: placeBelow ? rect.bottom + 8 : rect.top - 8,
+        placement: placeBelow ? 'bottom' : 'top',
+      };
+    },
+    hideButtonTooltip() {
+      if (this._tooltipTimer) {
+        clearTimeout(this._tooltipTimer);
+        this._tooltipTimer = null;
+      }
+      this._tooltipTarget = null;
+      if (this.activeTooltip && this.activeTooltip.visible) {
+        this.activeTooltip = { ...this.activeTooltip, visible: false };
+      }
+    },
     toggleSidebarLeft() {
       this.isSidebarCollapsedLeft = !this.isSidebarCollapsedLeft;
       if (typeof localStorage !== 'undefined') {
@@ -2216,6 +2439,7 @@ export default {
       return getSafeUserId();
     },
     onScrollSave() {
+      this.hideButtonTooltip();
       if (this._scrollSaveTimer) {
         clearTimeout(this._scrollSaveTimer);
       }
@@ -2421,6 +2645,7 @@ export default {
       this.updateCharacter();
     },
     selectCharacter(char) {
+      this.activePoolPopup = null;
       this.selectedChar = JSON.parse(JSON.stringify(this.normalizeCharacterData(char)));
       if (this.selectedChar && this.selectedChar.id !== undefined) {
         const uid = this.getCurrentUserId ? this.getCurrentUserId() : getSafeUserId();
@@ -2750,12 +2975,46 @@ export default {
       this.selectedChar.current_stamina = newSta;
       this.updateCharacter();
     },
+    togglePoolPopup(pool) {
+      if (this.activePoolPopup === pool) {
+        this.activePoolPopup = null;
+        return;
+      }
+      this.activePoolPopup = pool;
+      if (typeof this.$nextTick === 'function') {
+        this.$nextTick(() => {
+          const refName = pool === 'sta' ? 'staDeltaInput' : 'essDeltaInput';
+          const inputEl = this.$refs?.[refName];
+          if (inputEl && typeof inputEl.focus === 'function') {
+            inputEl.focus();
+          }
+        });
+      }
+    },
+    closePoolPopup() {
+      this.activePoolPopup = null;
+    },
+    onDocClickForPopups(e) {
+      if (!this.activePoolPopup) return;
+      const wrapRef = this.activePoolPopup === 'sta' ? this.$refs?.staPopupWrap : this.$refs?.essPopupWrap;
+      if (wrapRef && typeof wrapRef.contains === 'function' && wrapRef.contains(e.target)) {
+        return;
+      }
+      this.activePoolPopup = null;
+    },
+    stepPoolDelta(pool, step) {
+      const field = pool === 'sta' ? 'staminaDelta' : 'essDelta';
+      const current = Number(this[field]);
+      const base = Number.isFinite(current) && current > 0 ? current : 0;
+      this[field] = Math.max(1, base + step);
+    },
     applyStaminaDamage() {
       if (!this.selectedChar) return;
       const delta = Number(this.staminaDelta);
       if (!Number.isFinite(delta) || delta <= 0) return;
       this.selectedChar.current_stamina = Math.max(0, (this.selectedChar.current_stamina || 0) - delta);
       this.staminaDelta = null;
+      this.activePoolPopup = null;
       this.updateCharacter();
     },
     applyStaminaHeal() {
@@ -2765,6 +3024,7 @@ export default {
       const max = this.selectedChar.max_stamina || 100;
       this.selectedChar.current_stamina = Math.min(max, (this.selectedChar.current_stamina || 0) + delta);
       this.staminaDelta = null;
+      this.activePoolPopup = null;
       this.updateCharacter();
     },
     downloadAsciiSheet() {
@@ -2798,6 +3058,7 @@ export default {
       const max = this.selectedChar.max_ess !== undefined ? this.selectedChar.max_ess : 50;
       this.selectedChar.current_ess = Math.max(0, (this.selectedChar.current_ess !== undefined ? this.selectedChar.current_ess : max) - delta);
       this.essDelta = null;
+      this.activePoolPopup = null;
       this.updateCharacter();
     },
     applyEssRecharge() {
@@ -2807,6 +3068,7 @@ export default {
       const max = this.selectedChar.max_ess !== undefined ? this.selectedChar.max_ess : 50;
       this.selectedChar.current_ess = Math.min(max, (this.selectedChar.current_ess || 0) + delta);
       this.essDelta = null;
+      this.activePoolPopup = null;
       this.updateCharacter();
     },
     onMaxEssChange() {
@@ -3518,7 +3780,10 @@ export default {
 
       const targetPct = this.getSpellTargetPct(spell);
       const isWardHeal = spell?.category === 'ward_heal';
-      const { d100Roll, tens, ones, rolledOnVtt3d } = typeof this.rollSheetPercentile3d === 'function'
+      try {
+        playDiceSound({ isRemote: false });
+      } catch {}
+      const { d100Roll, tens, ones, rolledOnSheet3d = false } = typeof this.rollSheetPercentile3d === 'function'
         ? await this.rollSheetPercentile3d()
         : (() => {
             const r = Math.floor(Math.random() * 100) + 1;
@@ -3526,7 +3791,7 @@ export default {
               d100Roll: r,
               tens: Math.floor((r === 100 ? 0 : r) / 10),
               ones: r % 10,
-              rolledOnVtt3d: false,
+              rolledOnSheet3d: false,
             };
           })();
       const isCrit = d100Roll <= 5 || (d100Roll <= targetPct && d100Roll % 11 === 0);
@@ -3572,7 +3837,7 @@ export default {
         dice: diceList,
         effectTotal,
         summary: mag.summary,
-        rolledOnVtt3d,
+        rolledOnSheet3d,
       };
       this.lastCombatActionResult = null;
       this.lastCastResult = result;
@@ -3581,10 +3846,6 @@ export default {
       }
 
       await this.updateCharacter();
-
-      try {
-        playDiceSound({ isRemote: false });
-      } catch {}
 
       if (typeof this.postSheetRollToServer === 'function') {
         await this.postSheetRollToServer({
@@ -3602,12 +3863,98 @@ export default {
             total: d100Roll,
             tens,
             ones,
-            rolledOnVtt3d,
+            rolledOnSheet3d,
           },
-        }, rolledOnVtt3d);
+        });
       }
 
       return result;
+    },
+    onSheetKeyDown(e) {
+      this.hideButtonTooltip();
+      if (e.key === 'Escape') {
+        if (this.activePoolPopup) {
+          this.closePoolPopup();
+        }
+        if (this.lastCombatActionResult || this.lastCastResult || this._sheetDiceBoxInstance) {
+          this.dismissSheetRollPopup();
+        }
+      }
+    },
+    async initSheetDiceBox() {
+      if (this._sheetDiceBoxInstance) return this._sheetDiceBoxInstance;
+      if (this._isUnmounted) return null;
+      if (typeof window === 'undefined' || typeof WebGLRenderingContext === 'undefined') return null;
+      const container = typeof document !== 'undefined' ? document.querySelector('#sheet-dice-box') : null;
+      if (!container) return null;
+
+      if (!this._sheetDiceBoxInitPromise) {
+        this._sheetDiceBoxInitPromise = (async () => {
+          const { default: DiceBox } = await import('@3d-dice/dice-box');
+          const box = new DiceBox({
+            id: 'sheet-dice-canvas',
+            container: '#sheet-dice-box',
+            assetPath: '/assets/dice-box/',
+            theme: 'default',
+            scale: 5,
+            offscreen: false,
+            spinForce: 15,
+            throwForce: 7,
+            startingHeight: 11,
+            angularDamping: 0.2,
+            linearDamping: 0.25,
+            restitution: 0.3,
+          });
+          await box.init();
+          if (this._isUnmounted) {
+            try { box.clear(); } catch {}
+            return null;
+          }
+          this._sheetDiceBoxInstance = box;
+          return box;
+        })().catch((err) => {
+          console.warn('Sheet DiceBox init failed:', err);
+          this._sheetDiceBoxInitPromise = null;
+          return null;
+        });
+      }
+      return this._sheetDiceBoxInitPromise;
+    },
+    async getReadySheetDiceBox() {
+      return await this.initSheetDiceBox();
+    },
+    clearSheetDice() {
+      abortCurrentRoll();
+      diceRollQueue.clear();
+      if (this._sheetDiceBoxInstance) {
+        try {
+          this._sheetDiceBoxInstance.clear();
+        } catch (err) {
+          console.warn('Failed to clear sheet dice box:', err);
+        }
+      }
+    },
+    destroySheetDiceBox() {
+      this.clearSheetDice();
+      if (this._sheetDiceBoxInstance) {
+        const canvas = this._sheetDiceBoxInstance.canvas
+          || (typeof document !== 'undefined' && (document.querySelector('#sheet-dice-canvas') || document.querySelector('#sheet-dice-box canvas')));
+        if (canvas && typeof canvas.getContext === 'function') {
+          try {
+            const gl = canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+            if (gl) {
+              const loseContext = gl.getExtension('WEBGL_lose_context');
+              if (loseContext) loseContext.loseContext();
+            }
+          } catch {}
+        }
+        this._sheetDiceBoxInstance = null;
+        this._sheetDiceBoxInitPromise = null;
+      }
+      if (typeof document !== 'undefined') {
+        const container = document.querySelector('#sheet-dice-box');
+        if (container) container.innerHTML = '';
+      }
     },
     scheduleSheetRollPopupClose(durationMs = 8000) {
       if (this.sheetRollPopupTimer) {
@@ -3617,6 +3964,7 @@ export default {
         this.lastCombatActionResult = null;
         this.lastCastResult = null;
         this.sheetRollPopupTimer = null;
+        this.clearSheetDice();
       }, durationMs);
     },
     dismissSheetRollPopup() {
@@ -3626,16 +3974,33 @@ export default {
       }
       this.lastCombatActionResult = null;
       this.lastCastResult = null;
+      this.clearSheetDice();
     },
     async rollSheetPercentile3d() {
-      const settled = await requestVtt3dRoll({ type: 'percentile' });
-      if (settled && settled.valid && settled.total >= 1 && settled.total <= 100) {
-        return {
-          d100Roll: settled.total,
-          tens: settled.tens,
-          ones: settled.ones,
-          rolledOnVtt3d: true,
-        };
+      if (this.sheetRollPopupTimer) {
+        clearTimeout(this.sheetRollPopupTimer);
+        this.sheetRollPopupTimer = null;
+      }
+      const colors = syncDiceColorsWithUser(this.authStore?.user) || getSavedDiceColors();
+      const diceBox = await this.getReadySheetDiceBox();
+      if (diceBox) {
+        try {
+          const results = await executeQueuedDiceRoll(diceBox, [
+            { sides: 10, theme: 'custom-tens', themeColor: colors.percentileTens, qty: 1 },
+            { sides: 10, theme: 'custom-ones', themeColor: colors.percentileOnes, qty: 1 },
+          ]);
+          const settled = calculatePercentileRoll(results);
+          if (settled && settled.valid && settled.total >= 1 && settled.total <= 100) {
+            return {
+              d100Roll: settled.total,
+              tens: settled.tens,
+              ones: settled.ones,
+              rolledOnSheet3d: true,
+            };
+          }
+        } catch (err) {
+          console.warn('Sheet 3D percentile roll failed, falling back:', err);
+        }
       }
       const d100Roll = Math.floor(Math.random() * 100) + 1;
       const tens = Math.floor((d100Roll === 100 ? 0 : d100Roll) / 10);
@@ -3644,18 +4009,34 @@ export default {
         d100Roll,
         tens,
         ones,
-        rolledOnVtt3d: false,
+        rolledOnSheet3d: false,
       };
     },
     async rollSheetDamage3d(count) {
-      const settled = await requestVtt3dRoll({ type: 'damage', count });
-      if (settled && Array.isArray(settled.dice) && settled.dice.length > 0) {
-        return {
-          dice: settled.dice,
-          total: settled.total,
-          count: settled.count || settled.dice.length,
-          rolledOnVtt3d: true,
-        };
+      if (this.sheetRollPopupTimer) {
+        clearTimeout(this.sheetRollPopupTimer);
+        this.sheetRollPopupTimer = null;
+      }
+      const colors = syncDiceColorsWithUser(this.authStore?.user) || getSavedDiceColors();
+      const diceBox = await this.getReadySheetDiceBox();
+      if (diceBox) {
+        try {
+          const qty = Math.max(1, Math.min(20, Number(count) || 1));
+          const results = await executeQueuedDiceRoll(diceBox, [
+            { sides: 10, theme: 'custom-dmg', themeColor: colors.damage, qty },
+          ]);
+          const settled = calculateDamageRoll(results);
+          if (settled && Array.isArray(settled.dice) && settled.dice.length > 0) {
+            return {
+              dice: settled.dice,
+              total: settled.total,
+              count: settled.count || settled.dice.length,
+              rolledOnSheet3d: true,
+            };
+          }
+        } catch (err) {
+          console.warn('Sheet 3D damage roll failed, falling back:', err);
+        }
       }
       const dice = [];
       let total = 0;
@@ -3668,10 +4049,10 @@ export default {
         dice,
         total,
         count,
-        rolledOnVtt3d: false,
+        rolledOnSheet3d: false,
       };
     },
-    async postSheetRollToServer(payload, rolledOnVtt3d) {
+    async postSheetRollToServer(payload) {
       try {
         const res = await fetch('/api/rolls', {
           method: 'POST',
@@ -3683,9 +4064,6 @@ export default {
           const saved = await res.json();
           if (saved && saved.id) {
             this.lastSheetRollId = saved.id;
-            if (!rolledOnVtt3d) {
-              savePendingSheetVttRoll(saved);
-            }
           }
         }
       } catch {
@@ -3703,7 +4081,7 @@ export default {
         playDiceSound({ isRemote: false });
       } catch {}
 
-      const { d100Roll, tens, ones, rolledOnVtt3d } = await this.rollSheetPercentile3d();
+      const { d100Roll, tens, ones, rolledOnSheet3d = false } = await this.rollSheetPercentile3d();
       const isCrit = d100Roll <= 5 || (d100Roll <= targetPct && d100Roll % 11 === 0);
       const isFumble = d100Roll >= 96 || (d100Roll > targetPct && d100Roll % 11 === 0);
       const success = !isFumble && d100Roll <= targetPct;
@@ -3723,7 +4101,7 @@ export default {
         isFumble,
         outcomeLabel,
         source: 'sheet',
-        rolledOnVtt3d,
+        rolledOnSheet3d,
       };
       this.lastCastResult = null;
       this.lastCombatActionResult = result;
@@ -3739,7 +4117,7 @@ export default {
         total: d100Roll,
         breakdown: `d100=${d100Roll} <= ${targetPct}% (${outcomeLabel})`,
         rollSummary: result,
-      }, rolledOnVtt3d);
+      });
 
       return result;
     },
@@ -3754,7 +4132,7 @@ export default {
         playDiceSound({ isRemote: false });
       } catch {}
 
-      const { d100Roll, tens, ones, rolledOnVtt3d } = await this.rollSheetPercentile3d();
+      const { d100Roll, tens, ones, rolledOnSheet3d = false } = await this.rollSheetPercentile3d();
       const isCrit = d100Roll <= 5 || (d100Roll <= targetPct && d100Roll % 11 === 0);
       const isFumble = d100Roll >= 96 || (d100Roll > targetPct && d100Roll % 11 === 0);
       const success = !isFumble && d100Roll <= targetPct;
@@ -3774,7 +4152,7 @@ export default {
         isFumble,
         outcomeLabel,
         source: 'sheet',
-        rolledOnVtt3d,
+        rolledOnSheet3d,
       };
       this.lastCastResult = null;
       this.lastCombatActionResult = result;
@@ -3790,7 +4168,7 @@ export default {
         total: d100Roll,
         breakdown: `d100=${d100Roll} <= ${targetPct}% (${outcomeLabel})`,
         rollSummary: result,
-      }, rolledOnVtt3d);
+      });
 
       return result;
     },
@@ -3804,7 +4182,7 @@ export default {
         playDiceSound({ isRemote: false });
       } catch {}
 
-      const { d100Roll, tens, ones, rolledOnVtt3d } = await this.rollSheetPercentile3d();
+      const { d100Roll, tens, ones, rolledOnSheet3d = false } = await this.rollSheetPercentile3d();
       const result = {
         actionType: 'percentile',
         characterName: this.selectedChar.name,
@@ -3813,7 +4191,7 @@ export default {
         tens,
         ones,
         source: 'sheet',
-        rolledOnVtt3d,
+        rolledOnSheet3d,
       };
       this.lastCastResult = null;
       this.lastCombatActionResult = result;
@@ -3829,7 +4207,7 @@ export default {
         total: d100Roll,
         breakdown: `d100=${d100Roll} [Tens: ${tens * 10}, Ones: ${ones}]`,
         rollSummary: result,
-      }, rolledOnVtt3d);
+      });
 
       return result;
     },
@@ -3840,7 +4218,7 @@ export default {
         playDiceSound({ isRemote: false });
       } catch {}
 
-      const { dice, total, rolledOnVtt3d } = await this.rollSheetDamage3d(count);
+      const { dice, total, rolledOnSheet3d = false } = await this.rollSheetDamage3d(count);
       const result = {
         actionType: 'd10',
         characterName: this.selectedChar.name,
@@ -3848,7 +4226,7 @@ export default {
         dice,
         total,
         source: 'sheet',
-        rolledOnVtt3d,
+        rolledOnSheet3d,
       };
       this.lastCastResult = null;
       this.lastCombatActionResult = result;
@@ -3864,7 +4242,7 @@ export default {
         total,
         breakdown: `[${dice.join(', ')}]`,
         rollSummary: result,
-      }, rolledOnVtt3d);
+      });
 
       return result;
     },
@@ -4778,6 +5156,25 @@ export default {
   padding: 4.05px 11.25px !important;
 }
 
+.btn-char-color-scheme:not(.btn-sheet-visibility) {
+  background: rgba(200, 200, 200, 0.1) !important;
+  background-color: rgba(200, 200, 200, 0.1) !important;
+  color: #c8c8c8 !important;
+  -webkit-text-fill-color: #c8c8c8 !important;
+  border: 1px solid rgba(200, 200, 200, 0.3) !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+.btn-char-color-scheme:not(.btn-sheet-visibility):hover:not(:disabled) {
+  background: rgba(200, 200, 200, 0.18) !important;
+  background-color: rgba(200, 200, 200, 0.18) !important;
+  color: #c8c8c8 !important;
+  -webkit-text-fill-color: #c8c8c8 !important;
+  border-color: rgba(200, 200, 200, 0.45) !important;
+  box-shadow: none !important;
+}
+
 .bg-picker-modal {
   max-width: 520px;
   width: 92vw;
@@ -5044,6 +5441,11 @@ export default {
   gap: 10px;
 }
 
+.trackers-section.has-open-popup {
+  position: relative;
+  z-index: 60;
+}
+
 .tracker-item {
   display: flex;
   flex-direction: column;
@@ -5203,6 +5605,195 @@ export default {
   color-scheme: dark;
 }
 
+.xp-delta-group .input-delta,
+.input-xp-delta {
+  width: 72px;
+  min-width: 72px;
+}
+
+/* STA / ESS Clickable Pop-up Adjustment Form */
+.pool-popup-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.btn-pool-popup-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  min-width: 112px;
+  box-sizing: border-box;
+  text-align: center;
+  background: rgba(200, 200, 200, 0.1) !important;
+  background-color: rgba(200, 200, 200, 0.1) !important;
+  border: 1px solid rgba(200, 200, 200, 0.3) !important;
+  color: #c8c8c8 !important;
+  -webkit-text-fill-color: #c8c8c8 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  padding: 3px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease-in-out;
+}
+
+.btn-pool-popup-trigger:hover:not(:disabled),
+.btn-pool-popup-trigger.active {
+  background: rgba(200, 200, 200, 0.18) !important;
+  background-color: rgba(200, 200, 200, 0.18) !important;
+  color: #c8c8c8 !important;
+  -webkit-text-fill-color: #c8c8c8 !important;
+  border-color: rgba(200, 200, 200, 0.45) !important;
+  box-shadow: none !important;
+}
+
+.pool-delta-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 80;
+  min-width: 196px;
+  background: rgba(13, 17, 23, 0.96);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--theme-border-subtle, rgba(200, 200, 200, 0.45));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.85), var(--theme-glow-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pool-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.pool-popover-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--theme-bright, #c8c8c8);
+}
+
+.btn-pool-popover-close {
+  background: transparent;
+  border: none !important;
+  color: #8b949e;
+  font-size: 0.82rem;
+  cursor: pointer;
+  padding: 1px 5px;
+  border-radius: 4px;
+  line-height: 1;
+}
+
+.btn-pool-popover-close:hover {
+  color: #cecece;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.pool-popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.delta-stepper-field {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid var(--theme-border-subtle, rgba(200, 200, 200, 0.4));
+  background: #000000;
+}
+
+.delta-stepper-field:focus-within {
+  border-color: var(--theme-bright, #c8c8c8);
+  box-shadow: 0 0 8px var(--theme-glow, rgba(200, 200, 200, 0.35));
+}
+
+.input-delta.input-pool-popup {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  border: none !important;
+  border-radius: 0;
+  box-shadow: none !important;
+  padding: 6px 8px;
+  font-size: 0.92rem;
+  text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.input-delta.input-pool-popup::-webkit-inner-spin-button,
+.input-delta.input-pool-popup::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  display: none;
+  margin: 0;
+}
+
+.delta-spin-arrows {
+  display: flex;
+  flex-direction: column;
+  width: 28px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--theme-border-subtle, rgba(200, 200, 200, 0.3));
+  background: rgba(22, 27, 34, 0.9);
+}
+
+.btn-delta-arrow {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none !important;
+  color: var(--theme-bright, #c8c8c8) !important;
+  font-size: 0.58rem;
+  line-height: 1;
+  padding: 2px 0;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.btn-delta-arrow.btn-delta-up {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+.btn-delta-arrow:hover {
+  background: var(--theme-surface-hover, rgba(69, 172, 186, 0.25));
+  color: #cecece !important;
+}
+
+.btn-delta-arrow:active {
+  background: var(--theme-surface-active, rgba(69, 172, 186, 0.35));
+}
+
+.pool-popover-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.pool-popover-actions .btn-delta {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding: 5px 8px;
+}
+
 .input-delta:focus {
   border-color: #c8c8c8 !important;
   box-shadow: 0 0 6px rgba(200, 200, 200, 0.4);
@@ -5237,6 +5828,9 @@ export default {
 
 .btn-action-reset,
 .btn-action-reload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: rgba(56, 189, 248, 0.15) !important;
   border: 1px solid rgba(56, 189, 248, 0.4) !important;
   color: #38bdf8 !important;
@@ -5246,15 +5840,14 @@ export default {
   border-radius: 4px;
   cursor: pointer;
   transition: all 0.15s ease;
-  width: 68px;
-  min-width: 68px;
+  width: 82px;
+  min-width: 82px;
+  max-width: 82px;
+  flex-shrink: 0;
+  white-space: nowrap;
   box-sizing: border-box;
   text-align: center;
   box-shadow: none !important;
-}
-
-.btn-action-reset {
-  padding: 2px 8px;
 }
 
 .ess-pin-wrap {
@@ -5850,28 +6443,32 @@ export default {
 }
 
 .btn-xp-upgrade {
-  background: var(--theme-surface-active, rgba(69, 172, 186, 0.12)) !important;
-  border: 1px solid var(--theme-border-subtle, rgba(69, 172, 186, 0.35)) !important;
-  color: var(--theme-bright, #45acba) !important;
+  background: rgba(200, 200, 200, 0.1) !important;
+  background-color: rgba(200, 200, 200, 0.1) !important;
+  border: 1px solid rgba(200, 200, 200, 0.3) !important;
+  color: #c8c8c8 !important;
+  -webkit-text-fill-color: #c8c8c8 !important;
   font-size: 0.75rem;
   font-weight: 600;
   padding: 4px 6px;
   border-radius: 4px;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: var(--theme-glow-subtle) !important;
+  box-shadow: none !important;
   text-shadow: none !important;
   transition: all 0.15s ease-in-out;
 }
-.btn-xp-upgrade:hover {
-  background: var(--theme-surface-hover, rgba(69, 172, 186, 0.22)) !important;
-  box-shadow: var(--theme-glow, 0 0 8px rgba(69, 172, 186, 0.4)) !important;
-  border-color: var(--theme-bright-hover, #ecfdf5) !important;
-  color: var(--theme-bright-hover, #ecfdf5) !important;
+.btn-xp-upgrade:hover:not(:disabled) {
+  background: rgba(200, 200, 200, 0.18) !important;
+  background-color: rgba(200, 200, 200, 0.18) !important;
+  border-color: rgba(200, 200, 200, 0.45) !important;
+  color: #c8c8c8 !important;
+  -webkit-text-fill-color: #c8c8c8 !important;
+  box-shadow: none !important;
 }
-.btn-xp-upgrade:active {
+.btn-xp-upgrade:active:not(:disabled) {
   transform: translateY(1px);
-  box-shadow: var(--theme-glow-subtle) !important;
+  box-shadow: none !important;
 }
 
 /* Skills Card XP Badges - Uniform fixed width with centered text and blank space padding */
@@ -7213,5 +7810,56 @@ export default {
 
 .sheet-container button:not(.btn-sta):not(.btn-ess):not(.btn-shift) {
   border-width: 1px;
+}
+
+/* 3D Dice Overlay on Character Sheet */
+#sheet-dice-box,
+#sheet-dice-box :deep(*),
+#sheet-dice-canvas,
+.sheet-dice-box :deep(.dice-box-canvas) {
+  pointer-events: none !important;
+}
+
+#sheet-dice-box {
+  overflow: hidden;
+  contain: strict;
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+/* Delayed Button Hover Tooltip */
+.sheet-hover-tooltip {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  background: rgba(16, 19, 24, 0.94);
+  color: #cecece;
+  border: 1px solid var(--theme-border-subtle, rgba(160, 175, 190, 0.45));
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.sheet-hover-tooltip.placement-top {
+  transform: translate(-50%, -100%);
+}
+
+.sheet-hover-tooltip.placement-bottom {
+  transform: translate(-50%, 0);
+}
+
+.tooltip-fade-enter-active,
+.tooltip-fade-leave-active {
+  transition: opacity 0.16s ease;
+}
+
+.tooltip-fade-enter-from,
+.tooltip-fade-leave-to {
+  opacity: 0;
 }
 </style>

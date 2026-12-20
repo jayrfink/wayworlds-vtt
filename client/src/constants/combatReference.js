@@ -13,8 +13,8 @@ export const RANGED_COMBAT_REF = {
 
   sequenceOfPlay: [
     { step: 1, name: 'Initiative', description: 'Roll 1d10 + IM (floor(RS / 10)). Highest acts first; ties go to higher RS.' },
-    { step: 2, name: 'First Spotlight: Any 2 Actions', description: 'Valid actions are: Attack, Move, Spell, Shield, Move, Dodge, Disengage, Utilize, Hide.' },
-    { step: 3, name: 'Second Spotlight: Any 2 Actions', description: 'Valid actions are: Attack, Move, Spell, Shield, Move, Dodge, Disengage, Utilize, Hide.' },
+    { step: 2, name: 'First Spotlight: Any 2 Actions', description: 'Valid actions are: Attack, Move, Spell, Shield, Dodge / Brace, Disengage, Utilize, Hide.' },
+    { step: 3, name: 'Second Spotlight: Any 2 Actions', description: 'Valid actions are: Attack, Move, Spell, Shield, Dodge / Brace, Disengage, Utilize, Hide.' },
   ],
 
   weapons: [
@@ -160,6 +160,11 @@ export const RANGED_COMBAT_REF = {
     { condition: 'Extreme range (up to 1.5x Long Range, bows only)', modifier: '-40%', notes: 'High-arc volley shot; bows and heavy crossbows only' },
     { condition: 'Careful Aim (1 Action spent aiming)', modifier: '+15%', notes: 'Must have Line of Sight and not Dash this turn' },
     { condition: 'Attacker Moved / Walked this turn', modifier: '-10%', notes: 'Shooting on the move' },
+    {
+      condition: 'Dodge / Brace (Defense Action)',
+      modifier: '-1/2 RS (PC) / -10% to -30% (Adv.)',
+      notes: 'Taken as an Action on your turn. Characters reduce incoming attacks by 1/2 their RS. Adversaries start at -10% at Tier 1 and add +5% per Tier (T1: -10%, T2: -15%, T3: -20%, T4: -25%, T5: -30%).',
+    },
     { condition: 'Target Running / Dashing or Evading', modifier: '-15%', notes: 'Fast-moving or actively dodging target' },
     { condition: 'Shooting while Engaged in Melee (within 5 ft)', modifier: '-20%', notes: 'Provokes Opportunity Attack unless using Hand Crossbow or Thrown Dagger' },
     { condition: 'Target in Soft Cover (foliage, crates, allies)', modifier: '-15%', notes: 'Partial obstruction' },
@@ -232,8 +237,8 @@ export const MELEE_COMBAT_REF = {
 
   sequenceOfPlay: [
     { step: 1, name: 'Initiative', description: 'Roll 1d10 + IM (floor(RS / 10)). Highest acts first; ties go to higher RS.' },
-    { step: 2, name: 'First Spotlight: Any 2 Actions', description: 'Valid actions are: Attack, Move, Spell, Shield, Move, Dodge, Disengage, Utilize, Hide.' },
-    { step: 3, name: 'Second Spotlight: Any 2 Actions', description: 'Valid actions are: Attack, Move, Spell, Shield, Move, Dodge, Disengage, Utilize, Hide.' },
+    { step: 2, name: 'First Spotlight: Any 2 Actions', description: 'Valid actions are: Attack, Move, Spell, Shield, Dodge / Brace, Disengage, Utilize, Hide.' },
+    { step: 3, name: 'Second Spotlight: Any 2 Actions', description: 'Valid actions are: Attack, Move, Spell, Shield, Dodge / Brace, Disengage, Utilize, Hide.' },
   ],
 
   unarmedDamage: [
@@ -328,6 +333,11 @@ export const MELEE_COMBAT_REF = {
     { situation: 'Target Prone (vs Melee Attack)', modifier: '+20%', notes: 'Standing up from Prone costs half of base Walk speed' },
     { situation: 'Target Stunned, Restrained, or Blinded', modifier: '+20%', notes: 'Target cannot take Opportunity Attacks while Stunned/Blinded' },
     { situation: 'Defensive Stance / Fighting Defensively', modifier: '-15% Hit', notes: 'Grants +15% to Parry and Dodge reactions until start of next turn' },
+    {
+      situation: 'Dodge / Brace (Defense Action)',
+      modifier: '-1/2 RS (PC) / -10% to -30% (Adv.)',
+      notes: 'Taken as an Action on your turn. Characters reduce incoming attacks by 1/2 their RS. Adversaries start at -10% at Tier 1 and add +5% per Tier (T1: -10%, T2: -15%, T3: -20%, T4: -25%, T5: -30%).',
+    },
     { situation: 'Dual-Wielding (Two Light Melee Weapons)', modifier: '-10% / -15%', notes: 'Allows 1 bonus off-hand attack; reduced by 5% at Melee Rank 3+' },
     { situation: 'Shield', modifier: '-10% to -(10 x Rank)%', notes: 'Impose penalty on incoming attack' },
     { situation: 'Improvised Melee Weapon (torch, chair, rock)', modifier: '-15%', notes: 'Base 1d10/2 + STR Mod damage; breaks on Fumble' },
@@ -587,12 +597,12 @@ export const ATTRIBUTES_RULES_REF = {
 };
 
 export const PSA_RULES_REF = {
-  title: 'Primary System Areas (PSA) & Associated Skills',
+  title: 'Primary Skill Areas (PSA) & Associated Skills',
   overview: {
-    title: 'Primary System Area (PSA) Doctrine & Universal XP Costs',
+    title: 'Primary Skill Area (PSA) Doctrine & Universal XP Costs',
     formula: 'In-PSA: Next Level × 3 XP | Out-of-PSA: Next Level × 6 XP (2× Multiplier)',
     description:
-      'At character creation, each adventurer selects one Primary System Area (PSA)—Martial, Mystic, or Theurgy. In-PSA skills and traditions advance at the baseline rate of 3 XP per level. Skills outside your chosen PSA incur a 2× XP cost multiplier (6 XP per level). Base success chance is ceil(Base Ability / 2) + (Skill Level × 10)% + Lineage & Gear modifiers on a d100.',
+      'At character creation, each adventurer selects one Primary Skill Area (PSA)—Martial, Mystic, or Theurgy. In-PSA skills and traditions advance at the baseline rate of 3 XP per level. Skills outside your chosen PSA incur a 2× XP cost multiplier (6 XP per level). Base success chance is ceil(Base Ability / 2) + (Skill Level × 10)% + Lineage & Gear modifiers on a d100.',
   },
   xpTable: [
     { level: 1, bonus: '+10%', inPsaCost: 3, outPsaCost: 6, cumInPsa: 3, cumOutPsa: 6, rank: 'Novice Practitioner' },
@@ -616,7 +626,7 @@ export const PSA_RULES_REF = {
       icon: '⚔️',
       tagline: 'Physical Combat, Weaponry, Armor Mastery & Kinetic Disciplines',
       description:
-        'The Martial Primary System Area encompasses soldiers, scouts, rogues, gladiators, assassins, knights, and martial artists. Martial specialists excel in hand-to-hand combat, weapon accuracy, heavy armor resilience, agility, and internal physical energy channeling.',
+        'The Martial Primary Skill Area encompasses soldiers, scouts, rogues, gladiators, assassins, knights, and martial artists. Martial specialists excel in hand-to-hand combat, weapon accuracy, heavy armor resilience, agility, and internal physical energy channeling.',
       secularSkills: [
         {
           name: 'Melee Weapons',
@@ -694,7 +704,7 @@ export const PSA_RULES_REF = {
       icon: '🔮',
       tagline: 'Scholarly Arcana, Planar Magic, Artisanship & Esoteric Research',
       description:
-        'The Mystic Primary System Area encompasses wizards, sorcerers, alchemists, artificers, necromancers, scholars, and runecarvers. Specialists focus on analytical intellect, planar forces, mechanical crafting, ancient history, and raw esoteric manipulation.',
+        'The Mystic Primary Skill Area encompasses wizards, sorcerers, alchemists, artificers, necromancers, scholars, and runecarvers. Specialists focus on analytical intellect, planar forces, mechanical crafting, ancient history, and raw esoteric manipulation.',
       secularSkills: [
         {
           name: 'Lore & Arcana',
@@ -749,7 +759,7 @@ export const PSA_RULES_REF = {
       icon: '🌿',
       tagline: 'Divine Grace, Primal Nature, Spirit Communion, Blood & Social Authority',
       description:
-        'The Theurgy Primary System Area encompasses priests, paladins, druids, shamans, witches, blood mages, healers, diplomats, and beast-tamers. Theurgic specialists draw power from deities, natural spirits, vital bloodlines, flora, and commanding social presence.',
+        'The Theurgy Primary Skill Area encompasses priests, paladins, druids, shamans, witches, blood mages, healers, diplomats, and beast-tamers. Theurgic specialists draw power from deities, natural spirits, vital bloodlines, flora, and commanding social presence.',
       secularSkills: [
         {
           name: 'Wilderness & Survival',
@@ -1246,3 +1256,209 @@ export const PLAYABLE_SPECIES_REF = [
     ],
   },
 ];
+
+export const CHARACTER_SHEETS_GUIDE_REF = {
+  title: 'Character Sheets Guide',
+  overview: {
+    title: 'Using Wayworlds Character Sheets',
+    formula: 'Auto-Saved Changes • Local 3D Dice Rolls • Live VTT Sync',
+    description:
+      'Your Character Sheet is your live command center for attributes, stamina, essence/mana, skills, equipment, spells, and session notes. Every change saves automatically and syncs with the VTT, while combat and spell rolls animate directly over your sheet and post to the shared roll log.',
+  },
+  sections: [
+    {
+      id: 'header',
+      badge: 'Navigation & Identity',
+      title: 'Sidebar, Portrait & Sheet Header',
+      icon: '🪪',
+      summary:
+        'Manage your roster on the left and configure your character identity, visual style, and derived tactical stats across the top header.',
+      cards: [
+        {
+          tag: 'Sidebar',
+          name: 'Character Roster & Layout Controls',
+          subtitle: '+ New • Reorder • Roll Up / Collapse',
+          description:
+            'Create characters with + New, select any sheet to edit, and reorder your list using the drag handle (⋮⋮) or ▲ / ▼ buttons. Use ▲ / ▼ in the sidebar header to roll the list up, or ◀ to slide it completely off to the left edge for more room.',
+          keyHint: 'Clicking ▶ Characters on the left edge restores a hidden sidebar anytime.',
+        },
+        {
+          tag: 'Identity',
+          name: 'Portrait, Name, Tier & Export',
+          subtitle: 'Click Portrait • Auto Tier • .txt Export',
+          description:
+            'Click the portrait box to choose or upload character/token artwork. Your Tier badge calculates automatically from your highest skill ranks, and Download Sheet (.txt) exports a clean plain-text record of your entire character.',
+          keyHint: 'Portrait artwork also represents your character when linked to tokens.',
+        },
+        {
+          tag: 'Lineage & Role',
+          name: 'Species, PSA & Player Visibility',
+          subtitle: 'Species • PSA • Player • Visible / Hidden',
+          description:
+            'Choose your Species to apply lineage modifiers and update the Species Traits & Abilities box automatically, and pick your Primary Skill Area (Martial, Mystic, or Theurgy) to set In-PSA XP discounts. GMs can reassign sheets to players and toggle Visible / Hidden on GM-owned GMPC sheets.',
+          keyHint: 'Hidden GMPC sheets remain private to the GM and do not appear in player lists.',
+        },
+        {
+          tag: 'Style',
+          name: 'Color Scheme & Background',
+          subtitle: 'Custom Accent • Backdrop Picker',
+          description:
+            'Click Color Scheme to pick a custom accent color for your sheet (the Species Traits banner automatically adapts its tint to match while staying readable). Click Background to choose from the available character sheet backgrounds.',
+          keyHint: 'Color and background preferences save directly to each character sheet.',
+        },
+        {
+          tag: 'Derived Stats',
+          name: 'Tactical Header Bar',
+          subtitle: 'IM • Base Hit % • Movement • Encumbrance',
+          description:
+            'Automatically displays Initiative Modifier (IM = floor(RS / 10)), Ranged Base Hit %, Melee Base Hit %, Walk / Dash movement speeds, and your live Encumbrance bar comparing carried inventory weight against your unencumbered limit and Max Carry.',
+          keyHint: 'Updates live whenever your attributes, species, or inventory weights change.',
+        },
+      ],
+    },
+    {
+      id: 'trackers',
+      badge: 'Core Stats & Pools',
+      title: 'Primary Attributes & Resource Trackers',
+      icon: '⚡',
+      summary:
+        'Edit your four linked attribute pairs on the left and track Stamina, Essence/Mana, and Experience Points in real time on the right.',
+      cards: [
+        {
+          tag: 'Attributes',
+          name: 'Paired Attributes & Shift Arrows',
+          subtitle: 'STR/STA • DEX/RS • INT/HIST/REL • WIL/PRE',
+          description:
+            'Type values directly into any attribute box or click the ◄ / ► arrows between paired stats to shift points from one stat to its partner. Altered species (Spirits, Undeath, Lycan) also show a Pool badge tracking their remaining 20 redistribution points.',
+          keyHint: 'Shifting updates derived hit chances, initiative, carry capacity, and skill percentages immediately.',
+        },
+        {
+          tag: 'Stamina',
+          name: 'Stamina (STA), Dmg / Heal & Rest',
+          subtitle: 'Steppers • Pop-Up Form • Full Rest',
+          description:
+            'Track current and maximum STA with the live meter and quick -5 / -1 / +1 / +5 buttons. Click Dmg / Heal to open the pop-up adjustment form for custom damage or healing amounts, or click Rest for a full recovery that restores both STA and ESS to maximum.',
+          keyHint: 'Use the ▲ / ▼ arrows or type any value in the Dmg / Heal pop-up, then click - Dmg or + Heal.',
+        },
+        {
+          tag: 'Essence',
+          name: 'Essence / Mana (ESS), Pin & Recharge',
+          subtitle: 'Attribute Pin • Spend / Charge • Recharge',
+          description:
+            'Use the Pin selector (INT, HIST/REL, or WIL) to lock your Max ESS automatically to your highest governing casting attribute. Adjust current ESS with -5 / -1 / +1 / +5, open Spend / Charge for custom amounts, or click Recharge to refill ESS to max.',
+          keyHint: 'Casting spells from your Grimoire deducts ESS (or STA for Blood/Warg) automatically.',
+        },
+        {
+          tag: 'Progression',
+          name: 'Experience Points (XP) & Species Banner',
+          subtitle: '+ Award / - Spend • Traits Box',
+          description:
+            'Track unspent XP using the numeric field with + Award and - Spend. Immediately below the attribute and tracker cards, the Species Traits & Abilities box summarizes your species passive abilities and baseline attribute modifiers.',
+          keyHint: 'Upgrading skills with +Lvl deducts the exact XP cost from your XP tracker automatically.',
+        },
+      ],
+    },
+    {
+      id: 'skills',
+      badge: 'Rolls & Advancement',
+      title: 'Combat Action Rolls & Skills',
+      icon: '🎲',
+      summary:
+        'Trigger d100 attacks, raw dice rolls, and skill checks directly from your sheet, and level up skills using PSA-scaled XP.',
+      cards: [
+        {
+          tag: 'Quick Rolls',
+          name: 'Strike, Shoot, % Die & d10s',
+          subtitle: '3D On-Sheet Dice • Floating Result Banner',
+          description:
+            'Click Strike for a melee d100 attack check or Shoot for a ranged d100 attack check using your live calculated percentages. Use % Die for a raw percentile roll, or adjust the d10 counter (− / + from 1d10 to 20d10) and click d10s for damage or effect dice.',
+          keyHint: 'Rolls animate in 3D right on your Character Sheet, show a dismissible result pop-up, and log to the VTT.',
+        },
+        {
+          tag: 'Skills',
+          name: 'Adding & Upgrading Skills (+Lvl)',
+          subtitle: '+ Skill • Auto Success % • Level 1–6',
+          description:
+            'Click + Skill to add secular skills or Magic/Ki traditions. Each row shows the skill PSA, auto-calculated target %, current level (1–6), and a +Lvl (X XP) button that spends In-PSA (Next Level × 3 XP) or Out-of-PSA (Next Level × 6 XP) points automatically.',
+          keyHint: 'Hover over any skill name to see its governing formula and details; drag ⋮⋮ or use ▲ / ▼ to reorder.',
+        },
+      ],
+    },
+    {
+      id: 'inventory',
+      badge: 'Gear & Crafting',
+      title: 'Inventory, Equipment Catalog & Forge',
+      icon: '🎒',
+      summary:
+        'Equip weapons, armor, shields, kits, and forged or custom gear while automatically tracking carried weight.',
+      cards: [
+        {
+          tag: 'Catalog',
+          name: '+ Equip (Canonical Equipment Pop-Up)',
+          subtitle: 'Alphabetical List • Weapons, Armor, Shields, Kits & Gear',
+          description:
+            'Click + Equip to browse the alphabetically sorted Wayworlds equipment catalog filtered by search or category. Weapon damage, range, weight, and special properties match the Melee and Ranged guides, and equipped armor reduces incoming non-spell damage.',
+          keyHint: 'Hover over any item in your inventory list to inspect its full damage, weight, and properties.',
+        },
+        {
+          tag: 'Crafting',
+          name: '+ Forge & + Custom Items',
+          subtitle: 'Tradecraft Validation • Homebrew Loot',
+          description:
+            'Click + Forge to craft tiered Weapons, Armor, Shields, or Accessories checked against your Tradecraft skill specialization and rank. Click + Custom to add unique quest rewards, potions, or custom gear with your own weight and notes.',
+          keyHint: 'Use the Search Inventory bar to filter long gear lists, adjust Qty inline, or reorder with ⋮⋮ and ▲ / ▼.',
+        },
+      ],
+    },
+    {
+      id: 'grimoire',
+      badge: 'Magic & Notes',
+      title: 'Grimoire, Martial Techniques & Notes',
+      icon: '📖',
+      summary:
+        'Scribe custom spells or martial techniques, cast them with automatic cost and magnitude rolls, and organize up to four note panels.',
+      cards: [
+        {
+          tag: 'Scribing',
+          name: 'Writing Spells & Martial Techniques',
+          subtitle: '+ Write Spell / Technique • Tier 0–6',
+          description:
+            'Click + Write Spell / Technique to add an entry linked to your character traditions. Pick a category (Strike, Blast / Cleave, Ward / Heal, or Hex / Control), set the Cast Tier (0–6, capped by your tradition rank), and fill in Range/Area and flavor notes.',
+          keyHint: 'Target %, Cost (Cast Tier × 2 ESS or STA), and Universal Magnitude calculate automatically.',
+        },
+        {
+          tag: 'Casting',
+          name: 'One-Click Cast & Healing Restrictions',
+          subtitle: 'Auto Cost • 3D Check • Magnitude Roll',
+          description:
+            'Click Cast to deduct ESS (or STA for Blood/Warg), roll your d100 check in 3D on the sheet, and roll magnitude dice automatically (doubling effect dice on a Critical Success). Only Druidic, Witchcraft, and Spiritual casters can select or cast Ward / Heal, and non-Ward/Heal spells cannot heal.',
+          keyHint: 'Reorder your Grimoire with ⋮⋮ or ▲ / ▼ so your most-used powers stay at the top.',
+        },
+        {
+          tag: 'Notes',
+          name: 'Multi-Panel Character Notes',
+          subtitle: 'Up to 4 Panels • Reorderable',
+          description:
+            'Click + Add Note Panel at the bottom of the sheet to create up to 4 titled note cards for backstory, quests, companions, inventory lore, or Altered species origin records. Panels can be renamed, reordered, and edited with automatic saving.',
+          keyHint: 'Altered species characters should record their original species in a note panel if known.',
+        },
+      ],
+    },
+  ],
+  quickControls: [
+    { control: '+ New', location: 'Characters Sidebar', action: 'Create a new character sheet with starting species, PSA, and optional portrait.' },
+    { control: '▲ / ▼ & ◀', location: 'Sidebar Header', action: 'Roll up the character list or slide the sidebar off-screen to expand the sheet.' },
+    { control: 'Download Sheet (.txt)', location: 'Sheet Header', action: 'Download a formatted plain-text ASCII copy of the current character sheet.' },
+    { control: 'Visible / Hidden', location: 'Sheet Header (GM)', action: 'Toggle whether a GM-owned GMPC sheet is visible to players or hidden.' },
+    { control: 'Color Scheme / Background', location: 'Sheet Header', action: 'Customize the sheet accent color and select a background image.' },
+    { control: '◄ / ► Shift Arrows', location: 'Primary Attributes', action: 'Shift 1 point between linked attribute pairs (STR/STA, DEX/RS, INT/HIST/REL, WIL/PRE).' },
+    { control: 'Dmg / Heal & Rest', location: 'Stamina Tracker', action: 'Open the STA adjustment pop-up for custom damage/healing, or Rest to restore STA & ESS to max.' },
+    { control: 'Pin, Spend / Charge & Recharge', location: 'Essence/Mana Tracker', action: 'Pin Max ESS to INT, HIST/REL, or WIL; spend/charge custom ESS; or Recharge to full.' },
+    { control: '+ Award / - Spend', location: 'XP Tracker', action: 'Add awarded XP or manually deduct XP from your unspent balance.' },
+    { control: 'Strike / Shoot / % Die / d10s', location: 'Skills Panel', action: 'Roll melee attacks, ranged attacks, raw d100 checks, or 1–20 d10 dice in 3D on the sheet.' },
+    { control: '+ Skill & +Lvl (X XP)', location: 'Skills Panel', action: 'Add a skill or tradition, or spend PSA-scaled XP to advance a skill up to Level 6.' },
+    { control: '+ Equip / + Forge / + Custom', location: 'Inventory Panel', action: 'Add canonical catalog gear, craft tiered Tradecraft items, or create custom inventory entries.' },
+    { control: '+ Write Spell / Cast', location: 'Grimoire Panel', action: 'Scribe a spell or martial technique and cast it with automatic cost, d100 check, and magnitude roll.' },
+    { control: '+ Add Note Panel', location: 'Notes Section', action: 'Create up to 4 titled, reorderable note cards for backstory, quests, and session logs.' },
+  ],
+};

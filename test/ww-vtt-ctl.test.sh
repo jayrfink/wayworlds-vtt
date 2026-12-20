@@ -117,6 +117,37 @@ STOP_CALLED=$(cat /tmp/sf_mock_orb_stop.tmp 2>/dev/null || echo "NOT_CALLED")
 rm -f /tmp/sf_mock_orb_stop.tmp
 assert_eq "shutdown_orbstack executes orbctl stop" "STOP_CALLED" "$STOP_CALLED"
 
+# 4. Caffeinate Sleep Prevention Lifecycle Tests
+echo "Test Suite: Caffeinate Sleep Prevention Lifecycle"
+if command -v caffeinate >/dev/null 2>&1; then
+  TEST_CAFF_PID_FILE="$MOCK_DIR/test-caffeinate.pid"
+
+  # Initially inactive
+  assert_exit "is_caffeinate_running returns 1 before start" 1 env WW_VTT_CAFFEINATE_PID_FILE="$TEST_CAFF_PID_FILE" bash -c "source '$CTL_SCRIPT' && is_caffeinate_running"
+
+  # Start caffeinate
+  env WW_VTT_CAFFEINATE_PID_FILE="$TEST_CAFF_PID_FILE" bash -c "source '$CTL_SCRIPT' && start_caffeinate" >/dev/null 2>&1
+  assert_exit "is_caffeinate_running returns 0 after start_caffeinate" 0 env WW_VTT_CAFFEINATE_PID_FILE="$TEST_CAFF_PID_FILE" bash -c "source '$CTL_SCRIPT' && is_caffeinate_running"
+  PID_FIRST=$(tr -d '[:space:]' < "$TEST_CAFF_PID_FILE")
+
+  # Calling start_caffeinate again is idempotent (keeps exact same PID)
+  env WW_VTT_CAFFEINATE_PID_FILE="$TEST_CAFF_PID_FILE" bash -c "source '$CTL_SCRIPT' && start_caffeinate" >/dev/null 2>&1
+  PID_SECOND=$(tr -d '[:space:]' < "$TEST_CAFF_PID_FILE")
+  assert_eq "start_caffeinate is idempotent and keeps same PID" "$PID_FIRST" "$PID_SECOND"
+
+  # Stop caffeinate kills the process and removes the PID file
+  env WW_VTT_CAFFEINATE_PID_FILE="$TEST_CAFF_PID_FILE" bash -c "source '$CTL_SCRIPT' && stop_caffeinate" >/dev/null 2>&1
+  assert_exit "is_caffeinate_running returns 1 after stop_caffeinate" 1 env WW_VTT_CAFFEINATE_PID_FILE="$TEST_CAFF_PID_FILE" bash -c "source '$CTL_SCRIPT' && is_caffeinate_running"
+  assert_exit "caffeinate PID is terminated after stop_caffeinate" 1 kill -0 "$PID_FIRST"
+  assert_exit "caffeinate PID file removed after stop_caffeinate" 1 test -f "$TEST_CAFF_PID_FILE"
+
+  # Guard against non-caffeinate PID in PID file (should not report running or kill unrelated process)
+  echo "$$" > "$TEST_CAFF_PID_FILE"
+  assert_exit "is_caffeinate_running rejects non-caffeinate PID" 1 env WW_VTT_CAFFEINATE_PID_FILE="$TEST_CAFF_PID_FILE" bash -c "source '$CTL_SCRIPT' && is_caffeinate_running"
+  env WW_VTT_CAFFEINATE_PID_FILE="$TEST_CAFF_PID_FILE" bash -c "source '$CTL_SCRIPT' && stop_caffeinate" >/dev/null 2>&1
+  assert_exit "stop_caffeinate cleans stale non-caffeinate PID file safely" 1 test -f "$TEST_CAFF_PID_FILE"
+fi
+
 echo ""
 echo "=== Test Results ==="
 echo "Passed: $PASSED"

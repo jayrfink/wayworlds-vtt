@@ -31,6 +31,12 @@ describe('VTT Dice and Roll Banners Layering', () => {
       expect(diceZ).toBeGreaterThan(toolbarZ);
       expect(diceZ).toBeGreaterThan(popoverZ);
       expect(diceZ).toBe(200);
+      expect(rollLogZ).toBeGreaterThan(toolbarZ);
+
+      // Roll log HUD must sit outside .vtt-canvas-wrapper's isolated stacking context so it renders above .vtt-toolbar on small screens
+      const canvasEndIdx = rpgContent.indexOf('<!-- Collapsible Die Roll Log HUD');
+      const noMapIdx = rpgContent.indexOf('class="no-map-overlay"');
+      expect(canvasEndIdx).toBeGreaterThan(noMapIdx);
     });
 
     it('sets damage and percentile HUD banners z-index higher than #dice-box', () => {

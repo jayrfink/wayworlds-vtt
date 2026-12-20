@@ -53,10 +53,16 @@ describe('GET /api/equipment - Wayworlds Fantasy Equipment Catalog', () => {
     }
   });
 
-  it('verifies representative weapons', () => {
+  it('verifies representative weapons from melee and ranged guides', () => {
     const names = response.body.map(i => i.name);
-    for (const n of ['Dagger', 'Shortsword', 'Spear', 'Longsword', 'BattleAxe', 'Broadsword',
-      'Bastard Sword', 'Greatsword', 'Greataxe', 'Shortbow', 'Longbow']) {
+    for (const n of [
+      'Dagger', 'Kunai', 'Shortsword', 'Scimitar', 'Rapier',
+      'Handaxe', 'Light Hammer', 'Sickle', 'Club', 'Mace', 'Quarterstaff',
+      'Spear', 'Longsword', 'Broadsword', 'BattleAxe', 'Warhammer', 'Flail',
+      'Bastard Sword', 'Greatsword', 'Greataxe', 'Maul', 'Halberd', 'Glaive', 'Pike',
+      'Shortbow', 'Longbow', 'Composite Bow', 'Light Crossbow', 'Heavy Crossbow',
+      'Hand Crossbow', 'Sling', 'Javelin', 'Throwing Axe', 'Dart', 'Bolas / Entangling Net',
+    ]) {
       expect(names).toContain(n);
     }
   });
@@ -75,12 +81,38 @@ describe('GET /api/equipment - Wayworlds Fantasy Equipment Catalog', () => {
     const longsword = itemMap.get('Longsword');
     expect(longsword.category).toBe('Weapon');
     expect(longsword.weight_lbs).toBe(3);
-    expect(longsword.damage_dice).toBe('2d10');
-    expect(longsword.properties).toContain('Versatile (3d10)');
+    expect(longsword.damage_dice).toBe('2d10 (1H) / 3d10 (2H) + STR Mod');
+    expect(longsword.properties).toContain('Versatile (3d10 Two-Handed)');
+
+    const dagger = itemMap.get('Dagger');
+    expect(dagger.damage_dice).toBe('1d10-2 + STR Mod');
+    expect(dagger.weight_lbs).toBe(1);
+
+    const spear = itemMap.get('Spear');
+    expect(spear.damage_dice).toBe('1d10 + STR Mod');
+    expect(spear.weight_lbs).toBe(3);
+    expect(spear.properties).toContain('Reach (10ft when Two-Handed)');
+
+    const battleAxe = itemMap.get('BattleAxe');
+    expect(battleAxe.damage_dice).toBe('1d10+3 + STR Mod');
+    expect(battleAxe.weight_lbs).toBe(4);
+
+    const bastardSword = itemMap.get('Bastard Sword');
+    expect(bastardSword.damage_dice).toBe('2d10-1 + STR Mod');
+    expect(bastardSword.weight_lbs).toBe(5);
 
     const greatsword = itemMap.get('Greatsword');
-    expect(greatsword.damage_dice).toBe('3d10');
+    expect(greatsword.damage_dice).toBe('2d10+2 + STR Mod');
     expect(greatsword.weight_lbs).toBe(6);
+
+    const maul = itemMap.get('Maul');
+    expect(maul.damage_dice).toBe('2d10+2 + STR Mod');
+    expect(maul.weight_lbs).toBe(10);
+    expect(maul.properties).toContain('ignores 2 DR vs Heavy Armor');
+
+    const heavyCrossbow = itemMap.get('Heavy Crossbow');
+    expect(heavyCrossbow.damage_dice).toBe('3d10');
+    expect(heavyCrossbow.properties).toContain('Armor Piercing (ignores 2 DR)');
 
     const padded = itemMap.get('Padded Armor');
     expect(padded.category).toBe('Armor');
@@ -177,18 +209,18 @@ describe('GET /api/equipment - Wayworlds Fantasy Equipment Catalog', () => {
     });
 
     it('blocks unauthenticated requests to POST /api/equipment', async () => {
-      const res = await request(testApp).post('/api/equipment').send({ name: 'Halberd' });
+      const res = await request(testApp).post('/api/equipment').send({ name: 'War Scythe' });
       expect([401, 403]).toContain(res.status);
     });
 
     it('blocks non-GM players from POST /api/equipment', async () => {
-      const res = await playerAgent.post('/api/equipment').send({ name: 'Halberd', category: 'Weapon' });
+      const res = await playerAgent.post('/api/equipment').send({ name: 'War Scythe', category: 'Weapon' });
       expect(res.status).toBe(403);
     });
 
     it('allows GM to create a new Weapon', async () => {
       const res = await gmAgent.post('/api/equipment').send({
-        name: 'Halberd',
+        name: 'War Scythe',
         category: 'Weapon',
         weight_lbs: 6,
         damage_dice: '2d10',
@@ -196,7 +228,7 @@ describe('GET /api/equipment - Wayworlds Fantasy Equipment Catalog', () => {
         cost: 20
       });
       expect(res.status).toBe(201);
-      expect(res.body.name).toBe('Halberd');
+      expect(res.body.name).toBe('War Scythe');
       expect(res.body.category).toBe('Weapon');
       expect(res.body.weight_lbs).toBe(6);
       expect(res.body.damage_dice).toBe('2d10');
@@ -204,7 +236,7 @@ describe('GET /api/equipment - Wayworlds Fantasy Equipment Catalog', () => {
 
     it('prevents creating duplicate items with the same name', async () => {
       const res = await gmAgent.post('/api/equipment').send({
-        name: 'Halberd',
+        name: 'War Scythe',
         category: 'Weapon'
       });
       expect(res.status).toBe(400);
@@ -225,8 +257,8 @@ describe('GET /api/equipment - Wayworlds Fantasy Equipment Catalog', () => {
     });
 
     it('allows GM to update an existing equipment item via PUT', async () => {
-      const res = await gmAgent.put(`/api/equipment/${encodeURIComponent('Halberd')}`).send({
-        name: 'Grand Halberd',
+      const res = await gmAgent.put(`/api/equipment/${encodeURIComponent('War Scythe')}`).send({
+        name: 'Grand War Scythe',
         category: 'Weapon',
         weight_lbs: 7,
         damage_dice: '3d10',
@@ -234,21 +266,21 @@ describe('GET /api/equipment - Wayworlds Fantasy Equipment Catalog', () => {
         cost: 35,
       });
       expect(res.status).toBe(200);
-      expect(res.body.name).toBe('Grand Halberd');
+      expect(res.body.name).toBe('Grand War Scythe');
       expect(res.body.damage_dice).toBe('3d10');
       expect(res.body.weight_lbs).toBe(7);
       expect(res.body.cost).toBe(35);
 
       // Verify update persisted
       const getRes = await gmAgent.get('/api/equipment');
-      const updated = getRes.body.find(i => i.name === 'Grand Halberd');
+      const updated = getRes.body.find(i => i.name === 'Grand War Scythe');
       expect(updated).toBeDefined();
       expect(updated.damage_dice).toBe('3d10');
     });
 
     it('blocks non-GM players from PUT /api/equipment/:name', async () => {
-      const res = await playerAgent.put(`/api/equipment/${encodeURIComponent('Grand Halberd')}`).send({
-        name: 'Hacked Halberd',
+      const res = await playerAgent.put(`/api/equipment/${encodeURIComponent('Grand War Scythe')}`).send({
+        name: 'Hacked War Scythe',
       });
       expect(res.status).toBe(403);
     });
@@ -261,7 +293,7 @@ describe('GET /api/equipment - Wayworlds Fantasy Equipment Catalog', () => {
     });
 
     it('prevents renaming equipment to an already existing other item', async () => {
-      const res = await gmAgent.put(`/api/equipment/${encodeURIComponent('Grand Halberd')}`).send({
+      const res = await gmAgent.put(`/api/equipment/${encodeURIComponent('Grand War Scythe')}`).send({
         name: 'Dagger',
       });
       expect(res.status).toBe(400);

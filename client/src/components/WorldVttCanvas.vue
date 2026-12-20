@@ -25,6 +25,7 @@ import {
   appendFogStamps,
   traceFogStamp,
   drawFogLayer,
+  resolveVttBackdropColor,
 } from '../utils/fogOfWar.js';
 
 const MARKER_TYPE_GLYPHS = {
@@ -479,6 +480,7 @@ function drawFogOverlay(ctx, mapW, mapH, dpr) {
     mapH,
     stamps,
     isGm: props.isGm,
+    fogColor: props.isGm ? undefined : resolveVttBackdropColor(containerRef.value),
   });
 }
 
@@ -919,7 +921,7 @@ onBeforeUnmount(() => {
   height: 100%;
   position: relative;
   overflow: hidden;
-  background-color: #0d1117;
+  background-color: var(--bg-primary, #0d0f12);
   user-select: none;
 }
 

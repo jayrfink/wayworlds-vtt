@@ -463,7 +463,7 @@ describe('CharacterSheetsView - Equipment Catalog & Inventory Logic', () => {
 
       let filtered = CharacterSheetsView.computed.filteredEquipmentList.call(vm);
       expect(filtered.length).toBe(2);
-      expect(filtered.map(i => i.name)).toEqual(['Longsword', 'Dagger']);
+      expect(filtered.map(i => i.name)).toEqual(['Dagger', 'Longsword']);
 
       vm.activeEquipmentCategory = 'Armor';
       filtered = CharacterSheetsView.computed.filteredEquipmentList.call(vm);
@@ -646,14 +646,14 @@ describe('CharacterSheetsView - Equipment Catalog & Inventory Logic', () => {
       const vueFile = fs.readFileSync(path.resolve(__dirname, '../src/views/CharacterSheetsView.vue'), 'utf8');
 
       // Left button ◄ should shift point to left stat (+1)
-      expect(vueFile).toContain('<button class="btn-shift" title="Shift point to STR" @click="shiftStat(\'str\', \'sta\', 1)">◄</button>');
-      expect(vueFile).toContain('<button class="btn-shift" title="Shift point to DEX" @click="shiftStat(\'dex\', \'rs\', 1)">◄</button>');
-      expect(vueFile).toContain('<button class="btn-shift" title="Shift point to INT" @click="shiftStat(\'int\', \'log\', 1)">◄</button>');
+      expect(vueFile).toContain('<button class="btn-shift" data-tooltip="Shift to STR" @click="shiftStat(\'str\', \'sta\', 1)">◄</button>');
+      expect(vueFile).toContain('<button class="btn-shift" data-tooltip="Shift to DEX" @click="shiftStat(\'dex\', \'rs\', 1)">◄</button>');
+      expect(vueFile).toContain('<button class="btn-shift" data-tooltip="Shift to INT" @click="shiftStat(\'int\', \'log\', 1)">◄</button>');
 
       // Right button ► should shift point to right stat (-1)
-      expect(vueFile).toContain('<button class="btn-shift" title="Shift point to STA" @click="shiftStat(\'str\', \'sta\', -1)">►</button>');
-      expect(vueFile).toContain('<button class="btn-shift" title="Shift point to RS" @click="shiftStat(\'dex\', \'rs\', -1)">►</button>');
-      expect(vueFile).toContain('<button class="btn-shift" title="Shift point to HIST/REL" @click="shiftStat(\'int\', \'log\', -1)">►</button>');
+      expect(vueFile).toContain('<button class="btn-shift" data-tooltip="Shift to STA" @click="shiftStat(\'str\', \'sta\', -1)">►</button>');
+      expect(vueFile).toContain('<button class="btn-shift" data-tooltip="Shift to RS" @click="shiftStat(\'dex\', \'rs\', -1)">►</button>');
+      expect(vueFile).toContain('<button class="btn-shift" data-tooltip="Shift to HIST/REL" @click="shiftStat(\'int\', \'log\', -1)">►</button>');
     });
 
     it('Bug 29: displays reactive errorMessage when character update, create, or delete fails', async () => {
@@ -2737,6 +2737,221 @@ describe('CharacterSheetsView - Equipment Catalog & Inventory Logic', () => {
       } finally {
         global.fetch = origFetch;
         wrapper.unmount();
+      }
+    });
+
+    it('renders clickable STA and ESS/MANA adjustment pop-up forms with themed up/down arrows and widens the XP input by ~50%', async () => {
+      const origFetch = global.fetch;
+      global.fetch = vi.fn().mockImplementation((url) => {
+        if (url === '/api/characters') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve([{
+              id: 42,
+              user_id: 2,
+              name: 'Talia',
+              race: 'Dawn Elf',
+              psa: 'Mystic',
+              str: 45,
+              sta: 50,
+              dex: 50,
+              rs: 50,
+              int: 55,
+              log: 50,
+              per: 50,
+              ldr: 45,
+              current_stamina: 40,
+              max_stamina: 50,
+              current_ess: 35,
+              max_ess: 50,
+              current_xp: 250,
+              skills: [],
+              inventory: [],
+            }]),
+          });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      });
+
+      const wrapper = mount(CharacterSheetsView, {
+        global: {
+          stubs: { ImageBrowserModal: true },
+        },
+      });
+
+      try {
+        await flushPromises();
+        await wrapper.vm.$nextTick();
+
+        // Pop-ups are closed initially
+        expect(wrapper.find('.sta-delta-popover').exists()).toBe(false);
+        expect(wrapper.find('.ess-delta-popover').exists()).toBe(false);
+
+        // Open STA pop-up
+        await wrapper.find('.btn-sta-popup-trigger').trigger('click');
+        expect(wrapper.find('.sta-delta-popover').exists()).toBe(true);
+        expect(wrapper.find('.ess-delta-popover').exists()).toBe(false);
+        expect(wrapper.find('.trackers-section').classes()).toContain('has-open-popup');
+
+        // Step STA delta with themed up/down arrows and apply - Dmg
+        const staPopover = wrapper.find('.sta-delta-popover');
+        expect(staPopover.find('.input-pool-popup').exists()).toBe(true);
+        await staPopover.find('.btn-delta-up').trigger('click');
+        await staPopover.find('.btn-delta-up').trigger('click');
+        await staPopover.find('.btn-delta-up').trigger('click');
+        expect(wrapper.vm.staminaDelta).toBe(3);
+        await staPopover.find('.btn-delta-down').trigger('click');
+        expect(wrapper.vm.staminaDelta).toBe(2);
+
+        const staSubBtn = staPopover.find('.btn-delta.btn-sub');
+        const staAddBtn = staPopover.find('.btn-delta.btn-add');
+        expect(staSubBtn.text()).toBe('- Dmg');
+        expect(staAddBtn.text()).toBe('+ Heal');
+
+        await staSubBtn.trigger('click');
+        expect(wrapper.vm.selectedChar.current_stamina).toBe(38);
+        expect(wrapper.vm.staminaDelta).toBeNull();
+        expect(wrapper.find('.sta-delta-popover').exists()).toBe(false);
+
+        // Open ESS pop-up, type freeform amount, and apply + Charge
+        await wrapper.find('.btn-ess-popup-trigger').trigger('click');
+        expect(wrapper.find('.ess-delta-popover').exists()).toBe(true);
+        const essPopover = wrapper.find('.ess-delta-popover');
+        expect(essPopover.find('.btn-delta.btn-sub').text()).toBe('- Spend');
+        expect(essPopover.find('.btn-delta.btn-add').text()).toBe('+ Charge');
+
+        await essPopover.find('.input-pool-popup').setValue(10);
+        await essPopover.find('.btn-delta-up').trigger('click');
+        expect(wrapper.vm.essDelta).toBe(11);
+        await essPopover.find('.btn-delta.btn-add').trigger('click');
+        expect(wrapper.vm.selectedChar.current_ess).toBe(46);
+        expect(wrapper.vm.essDelta).toBeNull();
+        expect(wrapper.find('.ess-delta-popover').exists()).toBe(false);
+
+        // Verify XP input carries the widened input-xp-delta class and CSS width (~+50% over 46px)
+        expect(wrapper.find('.xp-delta-group .input-xp-delta').exists()).toBe(true);
+        const sfcContent = fs.readFileSync(path.resolve(__dirname, '../src/views/CharacterSheetsView.vue'), 'utf-8');
+        expect(sfcContent).toMatch(/\.xp-delta-group\s+\.input-delta,\s*\.input-xp-delta\s*\{[^}]*width:\s*72px;/);
+      } finally {
+        global.fetch = origFetch;
+        wrapper.unmount();
+      }
+    });
+
+    it('sorts the Available Equipment Catalog add pop-up items alphabetically across categories and searches', () => {
+      const vm = {
+        equipmentList: [
+          { name: 'Shortsword', category: 'Weapon', properties: 'Light' },
+          { name: 'BattleAxe', category: 'Weapon', properties: 'Heavy' },
+          { name: 'Dagger', category: 'Weapon', properties: 'Thrown' },
+          { name: 'Leather Armor', category: 'Armor', properties: 'Light' },
+          { name: 'Chain Mail', category: 'Armor', properties: 'Medium' },
+        ],
+        activeEquipmentCategory: 'All',
+        equipmentSearchQuery: '',
+      };
+
+      const allSorted = CharacterSheetsView.computed.filteredEquipmentList.call(vm).map((i) => i.name);
+      expect(allSorted).toEqual(['BattleAxe', 'Chain Mail', 'Dagger', 'Leather Armor', 'Shortsword']);
+
+      vm.activeEquipmentCategory = 'Weapon';
+      const weaponsSorted = CharacterSheetsView.computed.filteredEquipmentList.call(vm).map((i) => i.name);
+      expect(weaponsSorted).toEqual(['BattleAxe', 'Dagger', 'Shortsword']);
+
+      vm.activeEquipmentCategory = 'All';
+      vm.equipmentSearchQuery = 'er';
+      const searchSorted = CharacterSheetsView.computed.filteredEquipmentList.call(vm).map((i) => i.name);
+      expect(searchSorted).toEqual(['Dagger', 'Leather Armor']);
+    });
+  });
+
+  describe('Delayed Concise Button Hover Tooltips', () => {
+    it('uses a long hover delay (>= 1000ms) before showing tooltips and cancels on mouseout or click', async () => {
+      vi.useFakeTimers();
+      try {
+        const { SHEET_TOOLTIP_DELAY_MS } = await import('../src/views/CharacterSheetsView.vue');
+        expect(SHEET_TOOLTIP_DELAY_MS).toBeGreaterThanOrEqual(1000);
+
+        const vm = {
+          _isUnmounted: false,
+          _tooltipTimer: null,
+          _tooltipTarget: null,
+          activeTooltip: { visible: false, text: '', x: 0, y: 0, placement: 'top' },
+          onTooltipMouseOver: CharacterSheetsView.methods.onTooltipMouseOver,
+          onTooltipMouseOut: CharacterSheetsView.methods.onTooltipMouseOut,
+          showButtonTooltip: CharacterSheetsView.methods.showButtonTooltip,
+          hideButtonTooltip: CharacterSheetsView.methods.hideButtonTooltip,
+        };
+
+        const btn = document.createElement('button');
+        btn.setAttribute('data-tooltip', 'Roll melee attack');
+        btn.getBoundingClientRect = () => ({ left: 200, width: 80, top: 120, bottom: 150 });
+        document.body.appendChild(btn);
+
+        // Hover starts timer, tooltip stays hidden for quick passes
+        vm.onTooltipMouseOver({ target: btn });
+        vi.advanceTimersByTime(SHEET_TOOLTIP_DELAY_MS - 100);
+        expect(vm.activeTooltip.visible).toBe(false);
+
+        // After the full long delay, tooltip appears
+        vi.advanceTimersByTime(150);
+        expect(vm.activeTooltip.visible).toBe(true);
+        expect(vm.activeTooltip.text).toBe('Roll melee attack');
+
+        // Leaving the button hides the tooltip immediately
+        vm.onTooltipMouseOut({ target: btn, relatedTarget: document.body });
+        expect(vm.activeTooltip.visible).toBe(false);
+
+        // Leaving before delay expires cancels the pending tooltip
+        vm.onTooltipMouseOver({ target: btn });
+        vi.advanceTimersByTime(400);
+        vm.onTooltipMouseOut({ target: btn, relatedTarget: document.body });
+        vi.advanceTimersByTime(SHEET_TOOLTIP_DELAY_MS + 500);
+        expect(vm.activeTooltip.visible).toBe(false);
+
+        btn.remove();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('provides short concise data-tooltip text on clickable buttons without short native title popups', async () => {
+      const fs = await import('fs');
+      const path = await import('path');
+      const vueFile = fs.readFileSync(path.resolve(__dirname, '../src/views/CharacterSheetsView.vue'), 'utf8');
+      const template = vueFile.slice(0, vueFile.indexOf('<script>'));
+
+      // Key clickable buttons carry concise data-tooltip attributes
+      expect(template).toContain('data-tooltip="New character"');
+      expect(template).toContain('data-tooltip="Export as .txt"');
+      expect(template).toContain('data-tooltip="Sheet accent color"');
+      expect(template).toContain('data-tooltip="Sheet background"');
+      expect(template).toContain('data-tooltip="Restore STA & ESS"');
+      expect(template).toContain('data-tooltip="Custom STA change"');
+      expect(template).toContain('data-tooltip="Restore ESS"');
+      expect(template).toContain('data-tooltip="Custom ESS change"');
+      expect(template).toContain('data-tooltip="Roll melee attack"');
+      expect(template).toContain('data-tooltip="Roll ranged attack"');
+      expect(template).toContain('data-tooltip="Roll d100"');
+      expect(template).toContain('data-tooltip="Roll d10 dice"');
+      expect(template).toContain('data-tooltip="Add skill"');
+      expect(template).toContain('data-tooltip="Browse equipment"');
+      expect(template).toContain('data-tooltip="Forge item"');
+      expect(template).toContain('data-tooltip="Add custom item"');
+      expect(template).toContain('data-tooltip="New spell/technique"');
+      expect(template).toContain('data-tooltip="Cast & roll"');
+
+      // No <button> element in CharacterSheetsView should retain a native title= attribute that pops up early
+      const buttonTags = template.match(/<button\b[\s\S]*?>/g) || [];
+      expect(buttonTags.length).toBeGreaterThan(20);
+      const buttonsWithNativeTitle = buttonTags.filter((tag) => /\s:?title=/.test(tag));
+      expect(buttonsWithNativeTitle).toEqual([]);
+
+      // All static data-tooltip strings should stay short and concise (<= 24 chars)
+      const staticTooltips = Array.from(template.matchAll(/(?<!:)\bdata-tooltip="([^"]+)"/g)).map((m) => m[1]);
+      expect(staticTooltips.length).toBeGreaterThan(20);
+      for (const tip of staticTooltips) {
+        expect(tip.length).toBeLessThanOrEqual(24);
       }
     });
   });

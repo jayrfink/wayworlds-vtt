@@ -127,21 +127,17 @@ describe('VTT Snap to Grid Toggle & Free Token Positioning', () => {
     wrapper.unmount();
   });
 
-  it('integrates per-map Snap to Grid toggle, GM Map Manager setting, and socket/API sync in RpgVttView.vue', () => {
+  it('integrates per-map Snap to Grid in GM Map Manager (not the upper-left toolbar) with API sync in RpgVttView.vue', () => {
     const rpgPath = path.resolve(__dirname, '../src/views/RpgVttView.vue');
     const rpgContent = fs.readFileSync(rpgPath, 'utf8');
 
     const toolbarMatch = rpgContent.match(/<nav class="vtt-toolbar">([\s\S]*?)<\/nav>/);
     const toolbar = toolbarMatch ? toolbarMatch[1] : '';
-    expect(toolbar).toContain('v-if="isGm && activeMap"');
-    expect(toolbar).toContain('btn-snap-toggle');
-    expect(toolbar).toContain('<svg class="tool-icon"');
-    expect(toolbar).toContain('@click="toggleSnapToGrid"');
-    expect(toolbar).toContain('Snap:');
+    expect(toolbar).not.toContain('btn-snap-toggle');
+    expect(toolbar).not.toContain('Snap:');
 
     expect(rpgContent).toContain(':snap-to-grid="snapToGrid"');
     expect(rpgContent).toContain('const snapToGrid = computed(() => activeMap.value?.snap_to_grid !== false && activeMap.value?.snap_to_grid !== 0);');
-    expect(rpgContent).toContain('body: JSON.stringify({ snap_to_grid: next })');
     expect(rpgContent).toContain('v-model="activeMapForm.snap_to_grid"');
     expect(rpgContent).toContain('snap_to_grid: Boolean(activeMapForm.snap_to_grid)');
 

@@ -760,7 +760,7 @@ describe('AdminView.vue - Uploads & Assets File Manager', () => {
       expect(instance.getEquipmentCategoryCount('Gear')).toBe(1);
 
       instance.activeEquipmentCategory.value = 'Armor';
-      expect(instance.filteredEquipmentList.value.map(i => i.name)).toEqual(['Plate Armor', 'Buckler']);
+      expect(instance.filteredEquipmentList.value.map(i => i.name)).toEqual(['Buckler', 'Plate Armor']);
 
       instance.equipmentSearchQuery.value = 'Buckler';
       expect(instance.filteredEquipmentList.value.map(i => i.name)).toEqual(['Buckler']);

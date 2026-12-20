@@ -412,14 +412,6 @@
               <span class="label">Type:</span>
               <span class="value">{{ markerTypeLabel(selectedMarker.marker_type) }}</span>
             </div>
-            <div class="info-row">
-              <span class="label">Hex (q, r):</span>
-              <span class="value">({{ formatHexCoord(selectedMarker.hex_q) }}, {{ formatHexCoord(selectedMarker.hex_r) }})</span>
-            </div>
-            <div class="info-row">
-              <span class="label">Overland Miles:</span>
-              <span class="value">{{ Number(selectedMarker.x_miles || 0).toFixed(1) }} mi, {{ Number(selectedMarker.y_miles || 0).toFixed(1) }} mi</span>
-            </div>
 
             <!-- Linked Tactical VTT Scene -->
             <div v-if="selectedMarkerLinkedScene" class="linked-scene-box">
@@ -462,16 +454,6 @@
                     {{ opt.icon }} {{ opt.label }}
                   </option>
                 </select>
-              </div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label>Hex Q:</label>
-                  <input type="number" step="any" v-model.number="selectedMarkerForm.hex_q" @change="updateSelectedMarker" />
-                </div>
-                <div class="form-group">
-                  <label>Hex R:</label>
-                  <input type="number" step="any" v-model.number="selectedMarkerForm.hex_r" @change="updateSelectedMarker" />
-                </div>
               </div>
               <div class="form-group">
                 <label>Linked Tactical VTT Scene:</label>
@@ -516,7 +498,6 @@
                   <span v-if="m.hidden" class="token-hidden-badge">HIDDEN</span>
                 </div>
                 <div class="token-item-right">
-                  <small>({{ formatHexCoord(m.hex_q) }}, {{ formatHexCoord(m.hex_r) }})</small>
                   <button
                     v-if="isGm"
                     type="button"
@@ -865,12 +846,6 @@ const activeMapForm = reactive({
 });
 
 const snapToGrid = computed(() => activeMap.value?.snap_to_grid !== false && activeMap.value?.snap_to_grid !== 0);
-
-function formatHexCoord(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return '0';
-  return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
-}
 
 async function toggleSnapToGrid() {
   if (!isGm.value || !activeMap.value?.id) return;
